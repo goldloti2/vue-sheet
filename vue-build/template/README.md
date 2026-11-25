@@ -16,14 +16,17 @@
 
 ## 佔位字串
 
-所有範本統一以下列兩個標記作為佔位字串。複製後，對整個檔案執行尋找與取代即可：
+範本以下列標記作為佔位字串。複製後，對整個檔案執行尋找與取代即可：
 
-| 佔位字串 | 換成 | 例子 |
-| --- | --- | --- |
-| `__table__` | 表的代稱（`schemas` 的 key、路由路徑、檔名） | `order` |
-| `__Table__` | 該表的 PascalCase 前綴（型別、函數名稱） | `Order` |
+| 佔位字串 | 換成 | 例子 | 使用的範本 |
+| --- | --- | --- | --- |
+| `__table__` | 表的代稱（`schemas` 的 key、路由路徑、檔名） | `order` | 全部 |
+| `__Table__` | 該表的 PascalCase 前綴（型別、函數名稱） | `Order` | `table/` 中的範本、`tab-list.vue`、`_ref/list.vue`、`dashboard.vue` |
+| `__parent__` | 父表的代稱 | `customer` | `child-list.vue`、`dashboard.vue` |
+| `__Parent__` | 父表的 PascalCase 前綴 | `Customer` | `dashboard.vue` |
+| `__ref__` | 子表指向父表的 ref 欄位的 key | `buyer` | `child-list.vue`、`dashboard.vue` |
 
-取代兩次即全部完成，例如 `__Table__Row` → `OrderRow`、`__table__Schema` → `orderSchema`、`use__Table__Actions` → `useOrderActions`。
+檔案中用到的佔位字串各取代一次即全部完成，例如 `__Table__Row` → `OrderRow`、`__table__Schema` → `orderSchema`、`use__Table__Actions` → `useOrderActions`。
 
 複製時，刪除每個檔案開頭那段「複製到 ...」的註解。
 

@@ -42,6 +42,8 @@ export interface TableSummary {
   virtual: boolean
   /** 主鍵欄的 key。不是以字串直接寫值或沒有此設定時為 null */
   idColumn: string | null
+  /** 稱呼一列的欄位的 key。不是以字串直接寫值或沒有此設定時為 null */
+  labelColumn: string | null
   columns: TableColumn[]
 }
 

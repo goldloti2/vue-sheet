@@ -2,6 +2,7 @@ import type { FileChangedEvent, ProjectIndex, WriteRequest } from '../shared/api
 import type { AppConfigEditRequest, AppConfigEditResult } from '../shared/appConfig.ts'
 import type { ConfigEditRequest, ConfigEditResult } from '../shared/configGs.ts'
 import type { NavigationEditRequest, NavigationEditResult } from '../shared/navigationForm.ts'
+import type { NewPageRequest } from '../shared/pageFiles.ts'
 import type { RegistryEditRequest, RegistryEditResult } from '../shared/registry.ts'
 import type { CodeContextRequest, KeyRenameRequest, SchemaEditRequest, SchemaEditResult, SchemaTypes } from '../shared/schema.ts'
 import type { MockTablesEditRequest, MockTablesEditResult, NewTableRequest } from '../shared/tableFiles.ts'
@@ -27,6 +28,7 @@ import { hashText, readProjectFile, writeProjectFile } from './files.ts'
 import { createLanguageClient, type LanguageClient } from './languageClient.ts'
 import { applyMockTablesEdits, parseMockTables, readMockCsvPaths } from './mockTables.ts'
 import { applyNavigationEdits, parseNavigation } from './navigationForm.ts'
+import { createPage } from './pages.ts'
 import { createPreview } from './preview.ts'
 import { absolutePath, isProjectFile, listProjectFiles, PROJECT_DIRS, ScopeError } from './projectFiles.ts'
 import { readSchemaTypes } from './schema/columnTypes.ts'
@@ -231,6 +233,10 @@ export function editorService ({ root }: ServiceOptions): Plugin {
         'POST /table/create': async req => {
           const body = await json<NewTableRequest>(req)
           return [200, await createTable({ ts: await loadTypeScript(vueBuildRoot), root, format: checks.format }, body)]
+        },
+        'POST /page/create': async req => {
+          const body = await json<NewPageRequest>(req)
+          return [200, await createPage({ ts: await loadTypeScript(vueBuildRoot), root, format: checks.format }, body)]
         },
         'POST /mock-tables/parse': async req => [200, parseMockTables(await loadTypeScript(vueBuildRoot), (await json<{ text: string }>(req)).text)],
         'POST /mock-tables/edit': async req => {

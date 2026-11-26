@@ -1,5 +1,6 @@
 import type { NewTableRequest, NewTableResult } from '../../shared/tableFiles'
 import { createMockCsv, createTable, deleteTable } from '@/api'
+import { useCleanCheck } from '@/composables/useCleanCheck'
 import { useFilesStore } from '@/stores/files'
 import { CONFIG_DEPLOY_MESSAGE, CONFIG_FILE } from '../../shared/configGs'
 import { NAVIGATION_FILE } from '../../shared/navigationForm'
@@ -9,16 +10,7 @@ import { ACTIONS_REGISTRY_FILE, REGISTRY_FILE } from '../../shared/tableKeys'
 // 新增與刪除表、建立 mock CSV 立即寫入。登記用的檔案或要刪除的檔案有未儲存的修改時不執行
 export function useTableFiles () {
   const files = useFilesStore()
-
-  // 有未儲存的修改時以提示列出，回傳 false
-  function checkClean (paths: readonly string[], action: string): boolean {
-    const dirty = paths.filter(path => files.dirtyPaths.has(path))
-    if (dirty.length > 0) {
-      files.message = `下列檔案有未儲存的修改。請先儲存或放棄修改，再${action}：${dirty.map(path => files.locationOf(path)).join('、')}`
-      return false
-    }
-    return true
-  }
+  const { checkClean } = useCleanCheck()
 
   /** 建立成功時開啟新表的 schema，回傳 true */
   async function create (request: NewTableRequest): Promise<boolean> {

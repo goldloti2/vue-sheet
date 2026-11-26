@@ -1,6 +1,7 @@
 <script lang="ts" setup>
   import { mdiApplicationOutline, mdiChevronLeft, mdiCogOutline, mdiDatabaseOutline, mdiFlaskOutline, mdiGestureTapButton, mdiPlus, mdiRouterNetwork } from '@mdi/js'
   import { computed, shallowRef, watch } from 'vue'
+  import { usePageDialogs } from '@/composables/usePageDialogs'
   import { useTableDialogs } from '@/composables/useTableDialogs'
   import { navFolderValues, navGroups, nodeFiles, nodeTarget, nodeTargets, singleTarget } from '../../../shared/navGroups'
   import NavTreeNode from './NavTreeNode.vue'
@@ -23,6 +24,13 @@
   const collapsed = defineModel<boolean>('collapsed', { default: false })
 
   const { newTableOpen } = useTableDialogs()
+  const { newPageOpen } = usePageDialogs()
+
+  // 可以新增項目的組
+  const ADD_BUTTONS: Record<string, { text: string, open: () => void }> = {
+    表: { text: '新增表', open: () => (newTableOpen.value = true) },
+    頁面: { text: '新增頁面', open: () => (newPageOpen.value = true) },
+  }
 
   // 各組在側欄的圖示
   const GROUP_ICONS: Record<string, string> = {
@@ -50,6 +58,8 @@
     ?? ownerOf(props.currentTarget)
     ?? groups.value[0]
     ?? null)
+
+  const addButton = computed(() => shown.value ? ADD_BUTTONS[shown.value.node.label] ?? null : null)
 
   // 各組展開的資料夾
   const opened = shallowRef<Record<string, string[]>>({})
@@ -114,21 +124,21 @@
 
     <!-- 右邊列出所選的組。組名固定於最上方，只有清單捲動 -->
     <div v-if="shown" v-show="!collapsed" class="project-nav__panel">
-      <!-- 表的組可以新增表 -->
+      <!-- 表與頁面的組可以新增項目 -->
       <div class="project-nav__header">
         <span class="text-title-medium">{{ shown.node.label }}</span>
         <v-spacer />
 
         <v-btn
-          v-if="shown.node.label === '表'"
-          aria-label="新增表"
+          v-if="addButton"
+          :aria-label="addButton.text"
           icon
           size="small"
           variant="text"
-          @click="newTableOpen = true"
+          @click="addButton.open()"
         >
           <v-icon :icon="mdiPlus" />
-          <v-tooltip activator="parent" location="bottom" text="新增表" />
+          <v-tooltip activator="parent" location="bottom" :text="addButton.text" />
         </v-btn>
 
         <v-btn

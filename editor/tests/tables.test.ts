@@ -1,4 +1,4 @@
-import type { TableTools } from '../server/tables'
+import type { ProjectTools } from '../server/templates'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -47,7 +47,7 @@ const MOCK_TABLES = [
 
 // 暫存資料夾中的小專案。範本自 repo 複製，只讀取
 let root: string
-let tools: TableTools
+let tools: ProjectTools
 
 async function put (file: string, text: string): Promise<void> {
   await mkdir(path.dirname(path.join(root, file)), { recursive: true })

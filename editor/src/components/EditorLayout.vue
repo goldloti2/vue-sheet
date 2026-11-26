@@ -1,13 +1,16 @@
 <script lang="ts" setup>
-  import { computed, onMounted, shallowRef } from 'vue'
+  import { computed, onMounted, shallowRef, useTemplateRef } from 'vue'
   import FileView from '@/components/file/FileView.vue'
   import SaveConfirmDialog from '@/components/file/SaveConfirmDialog.vue'
   import ProjectNav from '@/components/nav/ProjectNav.vue'
   import DeleteTableDialog from '@/components/overview/DeleteTableDialog.vue'
+  import NewPageDialog from '@/components/overview/NewPageDialog.vue'
   import NewTableDialog from '@/components/overview/NewTableDialog.vue'
   import BottomPanel from '@/components/panel/BottomPanel.vue'
   import PreviewPane from '@/components/preview/PreviewPane.vue'
   import { MOBILE_HEIGHT, MOBILE_WIDTH, PREVIEW_GUTTER, PREVIEW_TOOLBAR_HEIGHT } from '@/components/preview/types'
+  import { useElementSize } from '@/composables/useElementSize'
+  import { usePageDialogs } from '@/composables/usePageDialogs'
   import { useSaveShortcuts } from '@/composables/useSaveShortcuts'
   import { useTableDialogs } from '@/composables/useTableDialogs'
   import { useFilesStore } from '@/stores/files'
@@ -16,7 +19,12 @@
   const store = useFilesStore()
   const problems = useProblemsStore()
   const { newTableOpen } = useTableDialogs()
+  const { newPageOpen } = usePageDialogs()
   useSaveShortcuts()
+
+  // 新增頁面的小視窗至多與檔案區同寬
+  const fileView = useTemplateRef<InstanceType<typeof FileView>>('fileView')
+  const { width: fileWidth } = useElementSize(computed(() => (fileView.value?.$el as HTMLElement | undefined) ?? null))
 
   // 預覽欄比手機版縮小後的寬度略寬。視窗不夠高時，手機版縮小，預覽欄隨之變窄
   const previewExpanded = `calc(min(${MOBILE_WIDTH}px, (100vh - ${PREVIEW_TOOLBAR_HEIGHT}px) * ${MOBILE_WIDTH / MOBILE_HEIGHT}) + ${PREVIEW_GUTTER * 2}px)`
@@ -63,11 +71,12 @@
       @select="store.open"
     />
 
-    <FileView class="editor-layout__file" />
+    <FileView ref="fileView" class="editor-layout__file" />
     <PreviewPane v-model:collapsed="previewCollapsed" class="editor-layout__preview" />
     <BottomPanel v-model:collapsed="panelCollapsed" class="editor-layout__panel" />
     <SaveConfirmDialog />
     <NewTableDialog v-model="newTableOpen" />
+    <NewPageDialog v-model="newPageOpen" :max-width="fileWidth" />
     <DeleteTableDialog />
 
     <v-snackbar v-model="snackbar" multi-line :timeout="-1">

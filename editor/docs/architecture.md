@@ -18,7 +18,7 @@
 
 | 位置 | 職責 |
 | --- | --- |
-| `server/` | 服務：檔案的範圍與讀寫、監看、language service、檢查、預覽的子程序、新增與刪除表、`Config.gs` 與 `config/app.ts` 的解析與修改 |
+| `server/` | 服務：檔案的範圍與讀寫、監看、language service、檢查、預覽的子程序、新增與刪除表、新增頁面、`Config.gs` 與 `config/app.ts` 的解析與修改 |
 | `server/schema/` | schema 檔的解析與文字修改、`types.ts` 的讀取、`schemas` 的登記、key 的改名 |
 | `shared/` | 服務與介面共用的資料形狀與純函數，例如 CSV 的解析、導覽的分組、欄位的修改的比較 |
 | `src/` | 介面：Vue 元件、Pinia 的 store、composables |
@@ -42,6 +42,7 @@
   - `vue-build/src/schema/types.ts`：以 TypeScript 的 parser 讀取，不執行。取得欄位型別、各型別的設定與 `FormatRule` 的設定，以及欄位、`TableSchema`、`VirtualTableSchema` 與 `VirtualRule` 的各項設定的說明。
   - `vue-build/src/plugins/colors.ts`：以 Node 執行，取得共用色名於淺色與深色主題的色值。
   - `vue-build/template/table/`：新增表時複製的範本。虛擬表的範本位於其中的 `virtual/`。
+  - `vue-build/template/pages/`：新增頁面時複製的範本。
 - 型別的小視窗與條件式格式的設定，依 `types.ts` 的內容產生。框架新增設定時，表單自動多出該項（見 [forms.md](forms.md) 的「設定的輸入方式」）。
 
 ---
@@ -110,6 +111,25 @@
 - 服務先算出全部的內容，任一項失敗時不寫入任何檔案。
 - 刪除表時，服務刪除表的檔案與登記，包括 `Config.gs` 中的登記，以及 `navigation.ts` 中連結為被刪除的頁面的項目。範圍見 [forms.md](forms.md) 的「新增與刪除表」。刪除後，`pages/` 中變空的資料夾一併刪除。
 - 新增表、刪除表與建立 CSV 皆立即寫入，不經過介面的未儲存修改。
+
+---
+
+## 新增頁面
+
+- 新增列表頁時，服務複製 `vue-build/template/pages/` 的 `list.vue`，版面為 card 時複製 `card-list.vue`：
+  1. 刪除開頭「複製到」的註解。
+  2. 取代 `__table__`、`<route>` 中的標題與 `item`。
+  3. 以所選的欄位取代 `defineView` 或 `defineCardView` 的內容。留空的位置不寫入。
+  4. 刪除表沒有的動作。
+  5. 引用畫面另刪除整段 `<route>`，寫入 `_ref/`。
+- 範本中找不到要修改的位置時，服務不寫入檔案。
+- 表的動作取自 `use表名Actions` 回傳的物件，以 TypeScript 的 parser 讀取。
+  - 表沒有登記於 `tableActions` 時，視為沒有任何動作。
+  - 回傳的不是以物件直接寫成時，保留範本的全部動作。
+  - 沒有 `new` 時，刪除 `fab`。沒有 `bulkDelete` 時，刪除 `app-bar` 與多選。
+  - 卡片的動作中，表沒有的動作改為空位。
+  - 頁面沒有使用任何動作時，刪除 `useActions`。
+- 新增頁面立即寫入，不經過介面的未儲存修改。
 
 ---
 

@@ -7,6 +7,7 @@
   import { useFilesStore } from '@/stores/files'
   import { usePreviewStore } from '@/stores/preview'
   import PreviewFrame from './PreviewFrame.vue'
+  import PreviewSourceBar from './PreviewSourceBar.vue'
   import PreviewToolbar from './PreviewToolbar.vue'
 
   const store = usePreviewStore()
@@ -39,6 +40,13 @@
   })
 
   const status = computed(() => store.status)
+
+  // 換頁的要求轉給預覽頁面。預覽未執行時略過
+  watch(() => store.pageRequest, request => {
+    if (request) {
+      frame.value?.openPage(request.target)
+    }
+  })
 
   // 重新整理與重新啟動預覽時清空控制台
   function reload (): void {
@@ -80,10 +88,10 @@
       <PreviewToolbar
         v-model:device="device"
         v-model:full-window="fullWindow"
+        v-model:open-created="store.openCreatedPages"
         :status="status"
         @collapse="collapsed = true"
         @reload="reload"
-        @start="start"
       />
 
       <v-alert
@@ -136,6 +144,8 @@
         <pre class="preview-pane__error text-medium-emphasis">{{ status.error }}</pre>
         <v-btn text="重試" variant="tonal" @click="start(status.source)" />
       </div>
+
+      <PreviewSourceBar :status="status" @start="start" />
     </template>
   </section>
 </template>

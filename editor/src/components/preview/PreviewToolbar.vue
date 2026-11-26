@@ -1,58 +1,26 @@
 <script lang="ts" setup>
-  import type { PreviewSource, PreviewStatus } from '../../../shared/preview'
+  import type { PreviewStatus } from '../../../shared/preview'
   import type { PreviewDevice } from './types'
-  import { mdiCellphone, mdiChevronRight, mdiFullscreen, mdiFullscreenExit, mdiMonitor, mdiRefresh } from '@mdi/js'
-  import { computed } from 'vue'
-  import { PREVIEW_SOURCES } from '../../../shared/preview'
+  import { mdiCellphone, mdiChevronRight, mdiFullscreen, mdiFullscreenExit, mdiLinkVariant, mdiLinkVariantOff, mdiMonitor, mdiRefresh } from '@mdi/js'
 
-  const props = defineProps<{
+  // 預覽上方的工具列。資料來源在下方的一列（PreviewSourceBar）
+  defineProps<{
     status: PreviewStatus
   }>()
 
   const emit = defineEmits<{
-    start: [source: PreviewSource]
     reload: []
     collapse: []
   }>()
 
   const device = defineModel<PreviewDevice>('device', { required: true })
   const fullWindow = defineModel<boolean>('fullWindow', { required: true })
-
-  const SOURCE_TITLES: Record<PreviewSource, string> = {
-    mock: '本地測試',
-    fake: '線上測試',
-    sheet: '線上正式',
-  }
-
-  const sources = computed(() => PREVIEW_SOURCES.map(source => ({
-    value: source,
-    title: SOURCE_TITLES[source],
-    subtitle: props.status.unavailable[source],
-    disabled: props.status.unavailable[source] !== undefined,
-  })))
-
-  const source = computed({
-    get: () => props.status.source,
-    set: next => emit('start', next),
-  })
+  // 新增頁面後，預覽前往新的頁面
+  const openCreated = defineModel<boolean>('openCreated', { required: true })
 </script>
 
 <template>
   <v-toolbar class="preview-toolbar px-2" color="surface" density="compact">
-    <v-select
-      v-model="source"
-      aria-label="資料來源"
-      class="preview-toolbar__source"
-      density="compact"
-      :disabled="status.state === 'starting'"
-      hide-details
-      :item-props="true"
-      :items="sources"
-      variant="outlined"
-    />
-
-    <v-spacer />
-
     <v-btn-toggle
       v-model="device"
       color="primary"
@@ -70,6 +38,19 @@
         <v-tooltip activator="parent" location="bottom" text="手機版" />
       </v-btn>
     </v-btn-toggle>
+
+    <v-spacer />
+
+    <v-btn
+      aria-label="在預覽中開啟新增頁面"
+      :aria-pressed="openCreated"
+      :color="openCreated ? 'primary' : undefined"
+      icon
+      @click="openCreated = !openCreated"
+    >
+      <v-icon :icon="openCreated ? mdiLinkVariant : mdiLinkVariantOff" />
+      <v-tooltip activator="parent" location="bottom" :text="openCreated ? '在預覽中開啟新增頁面：開啟' : '在預覽中開啟新增頁面：關閉'" />
+    </v-btn>
 
     <v-btn
       aria-label="重新整理"
@@ -103,7 +84,7 @@
 </template>
 
 <style scoped>
-.preview-toolbar__source {
-  flex: 0 1 180px;
+.preview-toolbar {
+  flex: none;
 }
 </style>

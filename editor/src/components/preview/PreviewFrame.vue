@@ -1,6 +1,6 @@
 <script lang="ts" setup>
   import type { Problem } from '../../../shared/checks'
-  import type { ConsoleEntry, PreviewCommand, PreviewPageMessage } from '../../../shared/preview'
+  import type { ConsoleEntry, PreviewCommand, PreviewPageMessage, PreviewTarget } from '../../../shared/preview'
   import type { PreviewDevice } from './types'
   import { computed, useTemplateRef } from 'vue'
   import { useElementSize } from '@/composables/useElementSize'
@@ -54,13 +54,20 @@
     }
   })
 
-  // 預覽頁面重新載入目前的網址
-  function reload (): void {
-    const command: PreviewCommand = { tag: PREVIEW_MESSAGE_TAG, kind: 'reload' }
+  function send (command: PreviewCommand): void {
     frame.value?.contentWindow?.postMessage(command, origin.value)
   }
 
-  defineExpose({ reload })
+  // 預覽頁面重新載入目前的網址
+  function reload (): void {
+    send({ tag: PREVIEW_MESSAGE_TAG, kind: 'reload' })
+  }
+
+  function openPage (target: PreviewTarget): void {
+    send({ tag: PREVIEW_MESSAGE_TAG, kind: 'open-page', target })
+  }
+
+  defineExpose({ reload, openPage })
 </script>
 
 <template>

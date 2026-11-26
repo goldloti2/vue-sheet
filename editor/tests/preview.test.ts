@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { onServerEvent } from '@/api'
 import { MAX_CONSOLE_ENTRIES, usePreviewStore } from '@/stores/preview'
 import { previewEnv, previewMode, unavailableSources } from '../server/preview'
-import { PREVIEW_STATUS_EVENT } from '../shared/preview'
+import { PREVIEW_STATUS_EVENT, previewTargetOf } from '../shared/preview'
 
 vi.mock('@/api', () => ({
   fetchPreviewStatus: vi.fn(),
@@ -79,5 +79,50 @@ describe('preview store', () => {
 
     expect(store.entries).toHaveLength(MAX_CONSOLE_ENTRIES)
     expect(store.entries[0]!.text).toBe('3')
+  })
+
+  it('opens the created pages by default', () => {
+    expect(usePreviewStore().openCreatedPages).toBe(true)
+  })
+
+  it('asks the preview to open a page with a route', () => {
+    const store = usePreviewStore()
+
+    expect(store.openPage('vue-build/src/pages/order/[id]/item.vue')).toBe(true)
+    expect(store.pageRequest).toEqual({ target: { kind: 'row', table: 'order', suffix: '/item' } })
+    const first = store.pageRequest
+    store.openPage('vue-build/src/pages/order/[id]/item.vue')
+    expect(store.pageRequest).not.toBe(first)
+  })
+
+  it('keeps the preview for a screen without a route', () => {
+    const store = usePreviewStore()
+
+    expect(store.openPage('vue-build/src/pages/order/_ref/OrderList.vue')).toBe(false)
+    expect(store.pageRequest).toBeNull()
+  })
+})
+
+describe('previewTargetOf', () => {
+  const page = (file: string) => previewTargetOf(`vue-build/src/pages/${file}`)
+
+  it('opens the route of a page', () => {
+    expect(page('index.vue')).toEqual({ kind: 'route', route: '/' })
+    expect(page('order/index.vue')).toEqual({ kind: 'route', route: '/order' })
+    expect(page('order/byMonth.vue')).toEqual({ kind: 'route', route: '/order/byMonth' })
+    expect(page('dashboard/index.vue')).toEqual({ kind: 'route', route: '/dashboard' })
+  })
+
+  it('opens a row for the pages in [id]/', () => {
+    expect(page('order/[id]/index.vue')).toEqual({ kind: 'row', table: 'order', suffix: '' })
+    expect(page('order/[id]/item.vue')).toEqual({ kind: 'row', table: 'order', suffix: '/item' })
+  })
+
+  it('does not open a screen without a route', () => {
+    for (const file of ['order/_ref/OrderList.vue', 'dashboard/_ref/Panel.vue', 'login.vue']) {
+      expect(page(file)).toBeNull()
+    }
+    expect(previewTargetOf('vue-build/src/schema/tables/order.ts')).toBeNull()
+    expect(previewTargetOf('vue-build/src/config/navigation.ts')).toBeNull()
   })
 })

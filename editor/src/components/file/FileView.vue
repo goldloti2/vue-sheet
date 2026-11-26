@@ -1,5 +1,6 @@
 <script lang="ts" setup>
   import type { EditorState } from '@codemirror/state'
+  import { mdiOpenInApp } from '@mdi/js'
   import { computed, shallowRef, watch } from 'vue'
   import ConfigForm from '@/components/config/ConfigForm.vue'
   import NavigationForm from '@/components/navigation/NavigationForm.vue'
@@ -9,9 +10,11 @@
   import SchemaForm from '@/components/schema/SchemaForm.vue'
   import SettingsPage from '@/components/settings/SettingsPage.vue'
   import { useFilesStore } from '@/stores/files'
+  import { usePreviewStore } from '@/stores/preview'
   import { CONFIG_FILE } from '../../../shared/configGs'
   import { FORM_ONLY_FILES, SETTINGS_PAGE } from '../../../shared/editorPages'
   import { NAVIGATION_FILE } from '../../../shared/navigationForm'
+  import { previewTargetOf } from '../../../shared/preview'
   import { isMockCsvFile, MOCK_TABLES_FILE } from '../../../shared/tableFiles'
   import { REGISTRY_FILE, tableKeyOf } from '../../../shared/tableKeys'
   import CodeEditor from './CodeEditor.vue'
@@ -34,6 +37,11 @@
     return found === target.value ? page.value?.title ?? null : found
   })
   const reveal = computed(() => store.reveal !== null && store.reveal.path === file.value?.path ? store.reveal : null)
+
+  // 有網址的頁面可以在預覽中開啟
+  const preview = usePreviewStore()
+  const previewable = computed(() => target.value !== null && previewTargetOf(target.value) !== null)
+  const previewRunning = computed(() => preview.status?.state === 'running')
 
   // 表的 schema、兩個總覽、mock CSV、Config.gs 與 navigation.ts 有表單。各檔案共用同一個選擇。設定頁另外顯示
   const mode = shallowRef<ViewMode>('form')
@@ -110,6 +118,19 @@
           <v-btn size="small" text="表單" value="form" />
           <v-btn size="small" text="文字" value="text" />
         </v-btn-toggle>
+
+        <v-btn
+          v-if="previewable"
+          aria-label="在預覽中開啟"
+          class="mr-2"
+          :disabled="!previewRunning"
+          icon
+          size="small"
+          @click="preview.openPage(target!)"
+        >
+          <v-icon :icon="mdiOpenInApp" />
+          <v-tooltip activator="parent" location="bottom" text="在預覽中開啟" />
+        </v-btn>
 
         <v-btn
           class="mr-2"

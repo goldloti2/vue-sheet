@@ -7,5 +7,5 @@ export const MOBILE_WIDTH = 412
 export const MOBILE_HEIGHT = 915
 // 預覽欄的寬度為手機版縮小後的寬度加上左右的留白
 export const PREVIEW_GUTTER = 16
-// 工具列的高度（v-toolbar 的 compact）
-export const PREVIEW_TOOLBAR_HEIGHT = 48
+// 上方的工具列與下方的資料來源的高度合計，各為 v-toolbar 的 compact
+export const PREVIEW_TOOLBAR_HEIGHT = 96

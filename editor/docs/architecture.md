@@ -142,7 +142,10 @@
   - 線上測試：Vite 的 mode 為 `fake`，讀取 `vue-build/.env.fake.local`。
   - 線上正式：照常讀取 `vue-build/.env`。
 - **草稿**：介面把未儲存的內容送給服務，服務經由 IPC 轉給子程序。子程序的外掛讀取有草稿的檔案時，改用草稿的內容，並觸發熱更新。子程序重新啟動時，服務再送一次全部的草稿。編輯器開啟時，介面清除上次留下的草稿。
-- **橋接**：預覽的外掛於 `index.html` 注入 `preview/bridge.ts`。橋接程式以 `postMessage` 把 `console.warn`、`console.error`、未捕捉的錯誤與 Vite 的錯誤送給介面，並接收重新整理的指令。
+- **橋接**：預覽的外掛於 `index.html` 注入 `preview/bridge.ts`。橋接程式以 `postMessage` 把 `console.warn`、`console.error`、未捕捉的錯誤與 Vite 的錯誤送給介面，並接收重新整理與換頁的指令。
+  - 換頁時，橋接程式以網址動態匯入 App 的 router 與表的 store（`/src/router/index.ts`、`/src/stores/tables/index.ts`），與 App 使用同一份模組。網址須直接寫在 `import()` 中。第一次導覽完成後才換頁。
+  - 換頁的要求經由介面的 `preview` store 送給預覽的元件，再由它送給橋接程式。
+  - 網址還沒有對應的路由時，橋接程式把網址記入 `sessionStorage`。頁面於數秒內重新載入時，再前往該網址。
 
 ---
 

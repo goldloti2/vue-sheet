@@ -137,13 +137,13 @@
           @update:model-value="editSheetName"
         />
 
-        <div v-if="virtual" class="text-caption text-medium-emphasis">
+        <div v-if="virtual" class="text-body-small text-medium-emphasis">
           <p>代號建立後無法在編輯器中修改。</p>
           <p>虛擬表唯讀，列由規則從其他表產生。新表內建一個欄位，沒有規則。不會建立頁面。</p>
           <p>建立後立即寫入。不需要加入 Config.gs 與本地測試的 CSV。</p>
         </div>
 
-        <div v-else class="text-caption text-medium-emphasis">
+        <div v-else class="text-body-small text-medium-emphasis">
           <p>代號建立後無法在編輯器中修改。</p>
           <p>新表內建主鍵與名稱兩個欄位，並建立本地測試的 CSV。不會建立頁面。</p>
           <p>建立後立即寫入，並以 Sheet 分頁名稱登記於 Config.gs。分頁名稱空白時使用表名。</p>

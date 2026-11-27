@@ -100,7 +100,7 @@
   >
     <v-card class="code-dialog__card" :title="fullTitle" @keydown.esc="onEscape">
       <v-card-text class="code-dialog__body">
-        <p v-if="doc" class="code-dialog__doc text-caption text-medium-emphasis">{{ doc }}</p>
+        <p v-if="doc" class="code-dialog__doc text-body-small text-medium-emphasis">{{ doc }}</p>
 
         <div class="code-dialog__editor">
           <CodeSnippetEditor

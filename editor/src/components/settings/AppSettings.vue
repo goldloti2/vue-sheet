@@ -58,7 +58,7 @@
 
 <template>
   <div class="settings-grid">
-    <span class="text-body-2">App 名稱</span>
+    <span class="text-body-medium">App 名稱</span>
 
     <CommitTextField
       v-if="model.appName?.kind === 'value'"
@@ -68,7 +68,7 @@
 
     <SettingFallback v-else :file="FILE" name="appName" :value="model.appName" />
 
-    <span class="text-body-2">詳細頁欄位表示</span>
+    <span class="text-body-medium">詳細頁欄位表示</span>
 
     <v-select
       v-if="model.detailFieldLayout?.kind === 'value'"
@@ -82,7 +82,7 @@
 
     <SettingFallback v-else :file="FILE" name="detailFieldLayout" :value="model.detailFieldLayout" />
 
-    <span class="text-body-2">計時推送（秒）</span>
+    <span class="text-body-medium">計時推送（秒）</span>
 
     <CommitTextField
       v-if="model.autoPushDelay?.kind === 'value'"

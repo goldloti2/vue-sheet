@@ -9,7 +9,7 @@
 <template>
   <v-dialog max-width="520" :model-value="confirm !== null" persistent>
     <v-card v-if="confirm" title="儲存欄位的修改">
-      <v-card-text class="text-body-2">
+      <v-card-text class="text-body-medium">
         <p>你修改了欄位。請確認用到這些欄位的地方都已修改，否則可能發生預期外的問題。</p>
 
         <div v-for="change in confirm.changes" :key="change.path" class="mt-3">

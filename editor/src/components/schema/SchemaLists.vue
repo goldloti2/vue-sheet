@@ -89,7 +89,7 @@
         @click="selected = name"
       >
         <v-list-item-title class="schema-lists__name">{{ TITLES[name] }}</v-list-item-title>
-        <v-list-item-subtitle v-if="summaries[name]" class="text-caption">{{ summaries[name] }}</v-list-item-subtitle>
+        <v-list-item-subtitle v-if="summaries[name]" class="text-body-small">{{ summaries[name] }}</v-list-item-subtitle>
       </v-list-item>
     </v-list>
 

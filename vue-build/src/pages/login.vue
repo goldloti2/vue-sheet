@@ -12,7 +12,7 @@
 <template>
   <div class="login-page">
     <v-card max-width="400" width="100%">
-      <v-card-title class="text-h5 text-center py-6">{{ appName }}</v-card-title>
+      <v-card-title class="text-headline-small text-center py-6">{{ appName }}</v-card-title>
 
       <v-card-text>
         <PasswordLoginForm v-if="authMethod === 'custom'" :loading="submitting" @submit="login" />

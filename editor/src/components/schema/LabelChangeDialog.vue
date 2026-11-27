@@ -28,7 +28,7 @@
 <template>
   <v-dialog max-width="480" :model-value="true" persistent>
     <v-card title="修改標籤">
-      <v-card-text class="text-body-2">
+      <v-card-text class="text-body-medium">
         <p>此欄位沒有 Sheet 表頭，標籤即為 Sheet 的表頭。</p>
 
         <v-radio-group v-model="change" class="mt-2" hide-details>
@@ -37,7 +37,7 @@
               <div>
                 <div>修改 Sheet 的表頭</div>
 
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   請自行把 Sheet 的表頭「{{ oldLabel }}」改為「{{ label }}」。
                   <template v-if="csvPath">本地測試的 CSV 的表頭一併修改。</template>
                 </div>
@@ -49,7 +49,7 @@
             <template #label>
               <div>
                 <div>保留 Sheet 的表頭</div>
-                <div class="text-caption text-medium-emphasis">加上 Sheet 表頭「{{ oldLabel }}」，只修改畫面上的標籤。</div>
+                <div class="text-body-small text-medium-emphasis">加上 Sheet 表頭「{{ oldLabel }}」，只修改畫面上的標籤。</div>
               </div>
             </template>
           </v-radio>

@@ -46,7 +46,7 @@
 <template>
   <v-dialog v-model="open" max-width="520">
     <v-card :title="`刪除表 ${title}`">
-      <v-card-text class="text-body-2">
+      <v-card-text class="text-body-medium">
         <p>下列檔案一併刪除：</p>
 
         <ul class="delete-table-dialog__list">

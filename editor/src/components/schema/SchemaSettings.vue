@@ -33,7 +33,7 @@
 
 <template>
   <div class="schema-settings">
-    <span class="text-body-2">表名</span>
+    <span class="text-body-medium">表名</span>
 
     <CommitTextField
       v-if="!label || label.kind === 'string'"
@@ -44,7 +44,7 @@
     <span v-else class="text-medium-emphasis">以程式碼寫成：{{ sourceOf(form.text(), label) }}</span>
 
     <template v-if="!form.model.value?.virtual">
-      <span class="text-body-2">主鍵字首</span>
+      <span class="text-body-medium">主鍵字首</span>
 
       <CommitTextField
         v-if="prefix !== null"

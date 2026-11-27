@@ -158,7 +158,7 @@
       <template v-else>
         <div v-for="option in options" :key="option.name" class="format-rule-list__option">
           <span
-            class="text-body-2"
+            class="text-body-medium"
             :class="{ 'format-rule-list__title--top': option.control.kind === 'columns' }"
             :title="option.doc ?? undefined"
           >

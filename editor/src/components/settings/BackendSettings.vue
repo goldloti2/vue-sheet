@@ -40,7 +40,7 @@
 
 <template>
   <div class="settings-grid">
-    <span class="text-body-2">表頭列號</span>
+    <span class="text-body-medium">表頭列號</span>
 
     <CommitTextField
       v-if="model.headerRow?.kind === 'value'"
@@ -51,7 +51,7 @@
 
     <SettingFallback v-else :file="FILE" name="HEADER_ROW" :value="model.headerRow" />
 
-    <span class="text-body-2">推送排隊上限（秒）</span>
+    <span class="text-body-medium">推送排隊上限（秒）</span>
 
     <CommitTextField
       v-if="model.lockTimeout?.kind === 'value'"

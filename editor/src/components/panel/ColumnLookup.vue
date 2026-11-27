@@ -49,8 +49,8 @@
         color="primary"
         @click="selected = key"
       >
-        <v-list-item-title class="text-body-2">{{ tables[key]?.label ?? key }}</v-list-item-title>
-        <v-list-item-subtitle class="text-caption">{{ key }}</v-list-item-subtitle>
+        <v-list-item-title class="text-body-medium">{{ tables[key]?.label ?? key }}</v-list-item-title>
+        <v-list-item-subtitle class="text-body-small">{{ key }}</v-list-item-subtitle>
       </v-list-item>
     </v-list>
 

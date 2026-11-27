@@ -44,7 +44,7 @@
 
 <template>
   <div class="settings-grid">
-    <span class="text-body-2">登入方式</span>
+    <span class="text-body-medium">登入方式</span>
 
     <div v-if="values" class="login-setting">
       <v-select

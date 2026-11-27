@@ -71,11 +71,11 @@
   <div v-if="rules === undefined" class="rule-list__note text-medium-emphasis">以程式碼寫成，請以文字編輯</div>
 
   <div v-else class="rule-list">
-    <p class="text-caption text-medium-emphasis mb-2">
+    <p class="text-body-small text-medium-emphasis mb-2">
       來源表的每一列，符合幾條規則就產生幾列，不是只取第一條成立的規則。列的 id 為「來源列的 id-規則的序號」。
     </p>
 
-    <p v-if="!rules?.length" class="text-body-2 text-medium-emphasis">沒有規則</p>
+    <p v-if="!rules?.length" class="text-body-medium text-medium-emphasis">沒有規則</p>
 
     <TransitionGroup name="rule-list" tag="ol" @dragover.prevent @drop="sort.drop">
       <li

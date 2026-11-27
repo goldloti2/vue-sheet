@@ -78,12 +78,12 @@
   <v-dialog max-width="560" :model-value="open" @update:model-value="close">
     <v-card class="editor-compact-inputs" :title="`規則 ${index + 1}`">
       <v-card-text>
-        <p v-if="!rule" class="text-body-2 text-medium-emphasis">找不到這條規則</p>
-        <p v-else-if="rule.kind !== 'object'" class="text-body-2 text-medium-emphasis">以程式碼寫成，請以文字編輯</p>
+        <p v-if="!rule" class="text-body-medium text-medium-emphasis">找不到這條規則</p>
+        <p v-else-if="rule.kind !== 'object'" class="text-body-medium text-medium-emphasis">以程式碼寫成，請以文字編輯</p>
 
         <template v-else>
           <div class="rule-dialog__option">
-            <span class="text-body-2" :title="docs.table">來源表<span class="text-error">*</span></span>
+            <span class="text-body-medium" :title="docs.table">來源表<span class="text-error">*</span></span>
 
             <v-select
               v-if="!table || table.kind === 'string'"
@@ -99,7 +99,7 @@
           </div>
 
           <div class="rule-dialog__option">
-            <span class="text-body-2" :title="docs.when">條件</span>
+            <span class="text-body-medium" :title="docs.when">條件</span>
 
             <CodeField
               :code="sourceOf(form.text(), propertyValue(rule, 'when'))"
@@ -111,14 +111,14 @@
             />
           </div>
 
-          <p class="text-body-2 mt-3 mb-1">各欄位的值</p>
-          <p class="text-caption text-medium-emphasis mb-2">{{ docs.values ?? '' }}</p>
+          <p class="text-body-medium mt-3 mb-1">各欄位的值</p>
+          <p class="text-body-small text-medium-emphasis mb-2">{{ docs.values ?? '' }}</p>
 
-          <p v-if="values && values.kind !== 'object'" class="text-body-2 text-medium-emphasis">以程式碼寫成：{{ sourceOf(form.text(), values) }}</p>
+          <p v-if="values && values.kind !== 'object'" class="text-body-medium text-medium-emphasis">以程式碼寫成：{{ sourceOf(form.text(), values) }}</p>
 
           <template v-else>
             <div v-for="column in columns" :key="column.key!" class="rule-dialog__option">
-              <span class="text-body-2">{{ labelOf(column.key!) }}</span>
+              <span class="text-body-medium">{{ labelOf(column.key!) }}</span>
 
               <CodeField
                 :code="sourceOf(form.text(), propertyValue(values, column.key!))"
@@ -130,7 +130,7 @@
               />
             </div>
 
-            <p v-if="columns.length === 0" class="text-body-2 text-medium-emphasis">還沒有欄位，請先在欄位分頁新增</p>
+            <p v-if="columns.length === 0" class="text-body-medium text-medium-emphasis">還沒有欄位，請先在欄位分頁新增</p>
           </template>
         </template>
       </v-card-text>

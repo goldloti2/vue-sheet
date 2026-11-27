@@ -76,10 +76,10 @@
           @update:model-value="selectType"
         />
 
-        <p v-if="info?.doc" class="text-caption text-medium-emphasis mt-1 mb-3">{{ info.doc }}</p>
+        <p v-if="info?.doc" class="text-body-small text-medium-emphasis mt-1 mb-3">{{ info.doc }}</p>
 
         <div v-for="option in options" :key="option.name" class="column-type-dialog__option">
-          <span class="text-body-2">
+          <span class="text-body-medium">
             {{ option.name }}<span v-if="!option.optional" class="text-error">*</span>
           </span>
 
@@ -96,7 +96,7 @@
           </div>
         </div>
 
-        <p v-if="info && options.length === 0" class="text-body-2 text-medium-emphasis">此型別沒有其他設定</p>
+        <p v-if="info && options.length === 0" class="text-body-medium text-medium-emphasis">此型別沒有其他設定</p>
       </v-card-text>
 
       <v-card-actions>

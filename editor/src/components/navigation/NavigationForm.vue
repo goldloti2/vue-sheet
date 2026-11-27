@@ -69,7 +69,7 @@
       <section>
         <h3 class="navigation-form__title text-title-small">
           底部導覽列
-          <span class="text-caption text-medium-emphasis">上限 {{ BOTTOM_NAV_MAX }} 項</span>
+          <span class="text-body-small text-medium-emphasis">上限 {{ BOTTOM_NAV_MAX }} 項</span>
         </h3>
 
         <template v-if="model.navItems">

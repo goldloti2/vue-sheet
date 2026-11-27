@@ -100,7 +100,7 @@
     <template v-if="target !== null">
       <v-toolbar class="file-view__toolbar" color="surface" density="compact">
         <!-- 標題為導覽中的位置。不在導覽中時為路徑 -->
-        <v-toolbar-title class="text-body-2">
+        <v-toolbar-title class="text-body-medium">
           {{ location ?? target }}
           <span v-if="dirty" class="text-medium-emphasis">（未儲存）</span>
         </v-toolbar-title>

@@ -122,12 +122,18 @@
   3. 以所選的欄位取代 `defineView` 或 `defineCardView` 的內容。留空的位置不寫入。
   4. 刪除表沒有的動作。
   5. 引用畫面另刪除整段 `<route>`，寫入 `_ref/`。
+- 新增詳細頁時，服務複製 `detail.vue`，寫入 `[id]/`：
+  1. 刪除開頭「複製到」的註解。
+  2. 取代 `__table__` 與 `<route>` 中的標題。
+  3. 以所選的欄位取代標頭的 `defineView` 的內容。沒有標頭時，刪除 `defineView` 與 `DetailPage` 的 `header`。
+  4. 刪除表沒有的動作。
 - 範本中找不到要修改的位置時，服務不寫入檔案。
 - 表的動作取自 `use表名Actions` 回傳的物件，以 TypeScript 的 parser 讀取。
   - 表沒有登記於 `tableActions` 時，視為沒有任何動作。
   - 回傳的不是以物件直接寫成時，保留範本的全部動作。
-  - 沒有 `new` 時，刪除 `fab`。沒有 `bulkDelete` 時，刪除 `app-bar` 與多選。
+  - 列表沒有 `new` 時，刪除 `fab`。沒有 `bulkDelete` 時，刪除 `app-bar` 與多選。
   - 卡片的動作中，表沒有的動作改為空位。
+  - 詳細頁沒有 `edit` 時，刪除 `fab`。沒有 `delete` 時，刪除 `app-bar`。
   - 頁面沒有使用任何動作時，刪除 `useActions`。
 - 新增頁面立即寫入，不經過介面的未儲存修改。
 

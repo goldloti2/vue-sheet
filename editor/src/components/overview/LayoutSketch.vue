@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-  import type { ListLayout, ViewPosition, ViewSelection } from '../../../shared/pageFiles'
+  import type { ViewLayout, ViewPosition, ViewSelection } from '../../../shared/pageFiles'
   import { computed } from 'vue'
   import SketchPosition from './SketchPosition.vue'
 
-  // 版面的一列的示意圖，只呈現各位置，不套用 App 的樣式。按下位置即選擇欄位
+  // 版面的一列或詳細頁的標頭的示意圖，只呈現各位置，不套用 App 的樣式。按下位置即選擇欄位
   const props = defineProps<{
-    layout: ListLayout
+    layout: ViewLayout
     /** 各位置與可以選的欄位 */
     fields: readonly { position: ViewPosition, options: readonly { key: string, label: string }[] }[]
     view: ViewSelection
@@ -105,5 +105,14 @@
     'body-subtitle' auto
     'body-summary' auto
     / minmax(0, 1fr);
+}
+
+/* 上方的大圖與下方的三行 */
+.layout-sketch--header {
+  grid-template: 'image' 72px 'title' auto 'subtitle' auto 'summary' auto / minmax(0, 1fr);
+}
+
+.layout-sketch--header.layout-sketch--no-image {
+  grid-template: 'title' auto 'subtitle' auto 'summary' auto / minmax(0, 1fr);
 }
 </style>

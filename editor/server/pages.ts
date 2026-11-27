@@ -1,7 +1,8 @@
 // 由範本新增頁面，立即寫入
-import type { ListLayout, NewPageRequest, NewPageResult, ViewSelection } from '../shared/pageFiles.ts'
+import type { TableSummary } from '../shared/api.ts'
+import type { DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest, NewPageResult, ViewLayout, ViewSelection } from '../shared/pageFiles.ts'
 import type { ProjectTools } from './templates.ts'
-import { LIST_LAYOUTS, pageFileOf, pageNameError, viewError } from '../shared/pageFiles.ts'
+import { LIST_LAYOUTS, pageFileOf, pageFolderOf, pageNameError, VIEW_LAYOUTS, viewError } from '../shared/pageFiles.ts'
 import { literalText, propertyKeyText } from '../shared/schema.ts'
 import { schemaFileOf } from '../shared/tableFiles.ts'
 import { ACTIONS_REGISTRY_FILE, actionsFileOf, actionsNameOf } from '../shared/tableKeys.ts'
@@ -13,7 +14,7 @@ import { readActionNames } from './tableActions.ts'
 import { readTableSummary } from './tableSummaries.ts'
 import { fromTemplate, readRequired, readTemplate, replaceOnce, writeOrFail } from './templates.ts'
 
-// 範本的列表頁用到的動作
+// 範本的列表頁與詳細頁用到的動作
 type TemplateAction = 'new' | 'bulkDelete' | 'edit' | 'delete'
 type HasAction = (name: TemplateAction) => boolean
 
@@ -29,8 +30,8 @@ async function readHasAction ({ ts, root }: ProjectTools, table: string): Promis
 }
 
 // 依位置的順序寫成物件的屬性，留空的位置不寫入。prefix 為 card 的層
-function groupText (layout: ListLayout, view: ViewSelection, prefix = ''): string[] {
-  return LIST_LAYOUTS[layout].positions.flatMap(({ id }) => {
+function groupText (layout: ViewLayout, view: ViewSelection, prefix = ''): string[] {
+  return VIEW_LAYOUTS[layout].positions.flatMap(({ id }) => {
     const key = view[id]
     return id.startsWith(prefix) && key !== undefined ? [`${propertyKeyText(id.slice(prefix.length))}: ${literalText(key)}`] : []
   })
@@ -62,7 +63,7 @@ function cardViewText (template: string, view: ViewSelection, has: HasAction): s
   return `{\n${[...groups, ...actions === null ? [] : [actions]].map(line => `    ${line},\n`).join('')}  }`
 }
 
-// 刪除 ListPage 的一個屬性，各屬性各佔一行
+// 刪除 ListPage 或 DetailPage 的一個屬性，各屬性各佔一行
 function removeAttribute (text: string, attribute: string): string {
   return replaceOnce(text, new RegExp(String.raw`^ +${attribute}=".*"\n`, 'm'), () => '')
 }
@@ -99,37 +100,83 @@ function adjustActions (template: string, layout: ListLayout, table: string, has
   return replaceOnce(text, /const \{.*\} = useActions\(.*\)$/m, () => `const { ${names.join(', ')} } = useActions('${table}'${options})`)
 }
 
-function listPageText (template: string, request: NewPageRequest, has: HasAction): string {
+function titleText (text: string, title: string): string {
+  return replaceOnce(text, /(\{ meta: \{ title: )'[^']*'/, (_all, before) => before + literalText(title))
+}
+
+function listPageText (template: string, request: ListPageRequest, has: HasAction): string {
   const { table, layout, view, title, reference } = request
   let text = fromTemplate(template, table)
   const viewText = layout === 'card' ? cardViewText(text, view, has) : listViewText(layout, view)
   // 引用畫面沒有網址，刪除整段 <route>
-  text = reference
-    ? replaceOnce(text, /^<route[^>]*>[\s\S]*?<\/route>\n+/m, () => '')
-    : replaceOnce(text, /(\{ meta: \{ title: )'[^']*'/, (_all, before) => before + literalText(title))
+  text = reference ? replaceOnce(text, /^<route[^>]*>[\s\S]*?<\/route>\n+/m, () => '') : titleText(text, title)
   text = replaceOnce(text, /(define(?:Card)?View\('\w+', )\{[\s\S]*?\n {2}\}\)/, (_all, before) => `${before}${viewText})`)
   text = replaceOnce(text, /^( +item=)"\w+"$/m, (_all, before) => `${before}"${layout}"`)
   return adjustActions(text, layout, table, has)
 }
 
-/** 由列表的範本建立頁面 */
+// 詳細頁：依表有的動作調整 useActions 與 DetailPage 的屬性
+function adjustDetailActions (template: string, table: string, has: HasAction): string {
+  const names = [...has('delete') ? ['delete: remove'] : [], ...has('edit') ? ['edit'] : []]
+  let text = template
+  if (!has('delete')) {
+    text = removeAttribute(text, ':app-bar')
+    text = replaceOnce(text, /。刪除此列後自動離開$/m, () => '')
+  }
+  if (!has('edit')) {
+    text = removeAttribute(text, ':fab')
+  }
+  if (names.length === 0) {
+    text = replaceOnce(text, /^ +import \{ useActions \} from .*\n/m, () => '')
+    return replaceOnce(text, /\n\n(?: +\/\/.*\n)* +const \{.*\} = useActions\(.*\)$/m, () => '')
+  }
+  return replaceOnce(text, /const \{.*\} = useActions\(.*\)$/m, () => `const { ${names.join(', ')} } = useActions('${table}')`)
+}
+
+function detailPageText (template: string, request: DetailPageRequest, has: HasAction): string {
+  const { table, title, header } = request
+  let text = titleText(fromTemplate(template, table), title)
+  if (header === null) {
+    text = replaceOnce(text, /^ +import \{ defineView \} from .*\n/m, () => '')
+    text = replaceOnce(text, /\n\n(?: +\/\/.*\n)* +const header = defineView\(.*\)$/m, () => '')
+    text = removeAttribute(text, ':header')
+  } else {
+    text = replaceOnce(text, /(const header = defineView\('\w+', )\{.*\}\)$/m, (_all, before) => `${before}{ ${groupText('header', header).join(', ')} })`)
+  }
+  return adjustDetailActions(text, table, has)
+}
+
+// 請求的內容不可使用時的原因。可以使用時為 null
+function requestError (request: NewPageRequest, summary: TableSummary, paths: readonly string[]): string | null {
+  const reference = request.kind === 'list' && request.reference
+  const error = pageNameError(request.table, request.name, pageFolderOf(request), paths)
+    ?? (!reference && request.title === '' ? '請輸入標題。' : null)
+  if (error !== null) {
+    return error
+  }
+  if (request.kind === 'detail') {
+    return request.header === null ? null : viewError('header', request.header, summary)
+  }
+  return LIST_LAYOUTS.includes(request.layout) ? viewError(request.layout, request.view, summary) : `沒有版面 ${request.layout}。`
+}
+
+/** 由列表或詳細頁的範本建立頁面 */
 export async function createPage (tools: ProjectTools, input: NewPageRequest): Promise<NewPageResult> {
   const { ts, root } = tools
+  if (input.kind !== 'list' && input.kind !== 'detail') {
+    throw new SchemaEditError(`沒有頁面的種類 ${String((input as { kind: unknown }).kind)}。`)
+  }
   const request = { ...input, title: input.title.trim() }
   const schema = await readRequired(root, schemaFileOf(request.table))
-  const summary = readTableSummary(ts, schema.text)
-  const error = pageNameError(request.table, request.name, request.reference, await listProjectFiles(root))
-    ?? (!request.reference && request.title === '' ? '請輸入標題。' : null)
-    ?? (Object.hasOwn(LIST_LAYOUTS, request.layout) ? viewError(request.layout, request.view, summary) : `沒有版面 ${request.layout}。`)
+  const error = requestError(request, readTableSummary(ts, schema.text), await listProjectFiles(root))
   if (error) {
     throw new SchemaEditError(error)
   }
 
-  const [template, has] = await Promise.all([
-    readTemplate(root, `pages/${request.layout === 'card' ? 'card-list' : 'list'}.vue`),
-    readHasAction(tools, request.table),
-  ])
-  const file = pageFileOf(request.table, request.name, request.reference)
-  await writeOrFail(tools, file, listPageText(template, request, has), null)
+  const templateName = request.kind === 'detail' ? 'detail' : (request.layout === 'card' ? 'card-list' : 'list')
+  const [template, has] = await Promise.all([readTemplate(root, `pages/${templateName}.vue`), readHasAction(tools, request.table)])
+  const text = request.kind === 'detail' ? detailPageText(template, request, has) : listPageText(template, request, has)
+  const file = pageFileOf(request.table, request.name, pageFolderOf(request))
+  await writeOrFail(tools, file, text, null)
   return { created: [file] }
 }

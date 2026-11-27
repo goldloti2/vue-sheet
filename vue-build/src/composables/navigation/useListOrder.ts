@@ -42,6 +42,12 @@ interface SiblingNav {
   swipe: { left: () => void, right: () => void }
 }
 
+// 另一列的網址：目前的網址為此表的一列時，只換 id，保留 id 之後的部分
+export function siblingPath (current: string, table: TableKey, target: string): string {
+  const [, first, , ...rest] = current.split('/')
+  return `/${table}/${target}${first === table && rest.length > 0 ? `/${rest.join('/')}` : ''}`
+}
+
 // 詳細頁呼叫：上一列與下一列的導覽。於 dashboard 的面板中改為移動來源列表的選取，不離開 dashboard
 export function useSiblingNav (table: TableKey, id: MaybeRefOrGetter<string>): SiblingNav {
   const router = useRouter()
@@ -67,7 +73,7 @@ export function useSiblingNav (table: TableKey, id: MaybeRefOrGetter<string>): S
     if (panel) {
       panel.goRecord(target, direction)
     } else {
-      void router.replace(`/${table}/${target}`)
+      void router.replace(siblingPath(router.currentRoute.value.path, table, target))
     }
   }
 

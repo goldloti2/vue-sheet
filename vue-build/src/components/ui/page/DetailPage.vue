@@ -68,7 +68,7 @@
 </script>
 
 <template>
-  <div v-touch="fullPage ? swipe : {}">
+  <div v-touch="fullPage ? swipe : {}" :class="{ 'detail-page--full': fullPage }">
     <DataDetail
       v-if="blank"
       :layout="layout"
@@ -103,3 +103,10 @@
     <PageActions :app-bar="appBarActions" :fab="fabActions" />
   </div>
 </template>
+
+<style scoped>
+/* 整頁時至少為 App Bar 與底部之間的高度，左右滑動在整個內容區有效 */
+.detail-page--full {
+  min-height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
+}
+</style>

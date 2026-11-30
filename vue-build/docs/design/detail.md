@@ -113,4 +113,4 @@ App Bar 中有這一列的次要動作，通常為刪除。內容由上而下為
 - 子表區塊：[ChildList](../components/page/ChildList.md)
 - 上一列、下一列：[RecordNav](../components/record/RecordNav.md)
 - 動作：[actions.md](../topics/actions.md)
-- 範本：`template/pages/detail.vue`、`template/pages/child-list.vue`
+- 範本：`template/pages/detail.vue`、`template/pages/child-list.vue`、`template/pages/child-card-list.vue`

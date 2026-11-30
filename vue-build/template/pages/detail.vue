@@ -23,7 +23,7 @@
 
 <template>
   <!-- 此表額外顯示的內容（例如子表區塊、說明）置於 default slot，scope 提供的 row 不為 null。
-       子表區塊為 ChildList，其中放置導入的展開頁（child-list.vue），見 docs/components/page/ChildList.md。
+       子表區塊為 ChildList，其中放置導入的展開頁（child-list.vue 或 child-card-list.vue），見 docs/components/page/ChildList.md。
        欄位動作以 field-actions 安排：欄位 key → 動作，例如 :field-actions="{ parent: goToParent }" -->
   <DetailPage
     :id="id"

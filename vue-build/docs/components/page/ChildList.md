@@ -8,7 +8,7 @@
 
 此元件置於 [DetailPage](DetailPage.md) 的 `#top` 或 default slot 中，其中放置一個導入的展開頁。子表為頁面的主體時，置於 `#top`。
 
-子列、每一列的版面與動作皆寫於展開頁，詳細頁只指定標題與區塊的設定。展開頁的範本見 [`template/pages/child-list.vue`](../../../template/pages/child-list.vue)。
+子列、每一列的版面與動作皆寫於展開頁，詳細頁只指定標題與區塊的設定。展開頁的範本見 [`template/pages/child-list.vue`](../../../template/pages/child-list.vue)，以 card 呈現時見 [`template/pages/child-card-list.vue`](../../../template/pages/child-card-list.vue)。
 
 ## Usage
 

@@ -22,9 +22,9 @@
 | --- | --- | --- | --- |
 | `__table__` | 表的代稱（`schemas` 的 key、路由路徑、檔名） | `order` | 全部 |
 | `__Table__` | 該表的 PascalCase 前綴（型別、函數名稱） | `Order` | `table/` 中的範本、`tab-list.vue`、`_ref/list.vue`、`dashboard.vue` |
-| `__parent__` | 父表的代稱 | `customer` | `child-list.vue`、`dashboard.vue` |
+| `__parent__` | 父表的代稱 | `customer` | `child-list.vue`、`child-card-list.vue`、`dashboard.vue` |
 | `__Parent__` | 父表的 PascalCase 前綴 | `Customer` | `dashboard.vue` |
-| `__ref__` | 子表指向父表的 ref 欄位的 key | `buyer` | `child-list.vue`、`dashboard.vue` |
+| `__ref__` | 子表指向父表的 ref 欄位的 key | `buyer` | `child-list.vue`、`child-card-list.vue`、`dashboard.vue` |
 
 檔案中用到的佔位字串各取代一次即全部完成，例如 `__Table__Row` → `OrderRow`、`__table__Schema` → `orderSchema`、`use__Table__Actions` → `useOrderActions`。
 
@@ -59,6 +59,7 @@
 | `pages/_ref/list.vue` | `src/pages/__table__/_ref/__Table__List.vue` | **選用**：只供其他頁面引用的列表，不產生路由。以 `status` 或 `match` 傳入條件，供 `tab-list.vue`、dashboard 或其他頁面使用 |
 | `pages/detail.vue` | `src/pages/__table__/[id]/index.vue` | 詳細頁 → `/__table__/:id` |
 | `pages/child-list.vue` | `src/pages/__parent__/[id]/__table__.vue` | **選用**：子表的展開頁 → `/__parent__/:id/__table__`，同時供父表的詳細頁導入為子表區塊（見 [ChildList.md](../docs/components/page/ChildList.md)）。一條父子關聯一個檔案 |
+| `pages/child-card-list.vue` | `src/pages/__parent__/[id]/__table__.vue` | **選用**：以 card 呈現的子表展開頁 |
 | `pages/dashboard.vue` | `src/pages/dashboard/index.vue`（資料夾名稱可自訂，不可與表的代稱相同） | **選用**：同時顯示多個面板的總覽頁 → `/dashboard`。<br>・範本為父表列表、父表詳細、子表列表與頁籤面板四個面板，並以 `useDashboardLinks()` 接線<br>・頁籤面板以 `TabPage` 放兩張表的列表，各頁籤以 `DashboardPanel` 的 `tabs` 各自接線<br>・列表使用各表的 `_ref/list.vue`<br>・須加入底部導覽列或側邊欄時，另外加至 `src/config/navigation.ts` |
 | `pages/chart.vue` | `src/pages/__table__/chart.vue`（檔名可自訂） | **選用**：一張圖表的頁面 → `/__table__/chart`。<br>・範本為各狀態的列數與金額的總和，長條加折線<br>・也可改為 `_ref/` 中的元件，置於 dashboard 的面板或頁籤頁的頁籤<br>・須加入底部導覽列或側邊欄時，另外加至 `src/config/navigation.ts` |
 

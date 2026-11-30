@@ -3,7 +3,7 @@
   import { computed, shallowRef, watch } from 'vue'
   import { usePageDialogs } from '@/composables/usePageDialogs'
   import { useTableDialogs } from '@/composables/useTableDialogs'
-  import { navFolderValues, navGroups, nodeFiles, nodeTarget, nodeTargets, singleTarget } from '../../../shared/navGroups'
+  import { navFolderValues, navGroups, nodeFiles, nodeTarget, nodeTargets } from '../../../shared/navGroups'
   import NavTreeNode from './NavTreeNode.vue'
 
   const props = defineProps<{
@@ -81,15 +81,10 @@
     opened.value = { ...opened.value, [label]: values as string[] }
   }
 
-  // 點選組時展開面板。組只有一個檔案或頁面時，一併開啟
+  // 點選組時只切換並展開面板，不開啟檔案
   function selectGroup (label: string): void {
     selected.value = label
     collapsed.value = false
-    const group = groups.value.find(item => item.node.label === label)
-    const target = group ? singleTarget(group.node) : null
-    if (target !== null) {
-      emit('select', target)
-    }
   }
 
   function isDirty (files: readonly string[]): boolean {

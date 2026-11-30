@@ -161,12 +161,6 @@ export function nodeTargets (node: NavNode): string[] {
   return target === null ? (node.children ?? []).flatMap(child => nodeTargets(child)) : [target]
 }
 
-// 組只有一個子項，且子項為檔案或頁面時，回傳該對象
-export function singleTarget (group: NavNode): string | null {
-  const [only, ...rest] = group.children ?? []
-  return rest.length === 0 && only !== undefined ? nodeTarget(only) : null
-}
-
 /** 對象於導覽中的位置，例如 頁面/訂單/預設頁。不在導覽中時為 null */
 export function navLocation (nodes: readonly NavNode[], target: string): string | null {
   for (const node of nodes) {

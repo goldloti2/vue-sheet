@@ -2,7 +2,7 @@ import type * as EditorPages from '../shared/editorPages'
 import type { NavNode } from '../shared/navGroups'
 import { describe, expect, it, vi } from 'vitest'
 import { SETTINGS_PAGE } from '../shared/editorPages'
-import { navFolderValues, navGroups, navLocation, nodeFiles, nodeTargets, singleTarget } from '../shared/navGroups'
+import { navFolderValues, navGroups, navLocation, nodeFiles, nodeTargets } from '../shared/navGroups'
 
 // 加上測試用的頁面，對應兩個檔案
 vi.mock('../shared/editorPages', async importOriginal => {
@@ -44,7 +44,6 @@ describe('navGroups', () => {
     expect(groups).toEqual([
       { label: '導覽', children: [{ label: '導覽列', path: 'vue-build/src/config/navigation.ts' }] },
     ])
-    expect(groups.map(group => singleTarget(group))).toEqual(['vue-build/src/config/navigation.ts'])
   })
 
   it('lists the backend tables and the settings page under the settings group', () => {
@@ -56,7 +55,6 @@ describe('navGroups', () => {
       children: [{ label: '後端表頭', path: 'apps-script/Config.gs' }, { label: 'App 設定', page: SETTINGS_PAGE }],
     })
     expect(appOnly).toEqual({ label: '設定', children: [{ label: 'App 設定', page: SETTINGS_PAGE }] })
-    expect(singleTarget(appOnly!)).toBe(SETTINGS_PAGE)
   })
 
   it('lists the files under a node', () => {
@@ -71,7 +69,6 @@ describe('navGroups', () => {
       'vue-build/src/pages/order/[id]/index.vue',
       'vue-build/src/pages/order/index.vue',
     ])
-    expect(singleTarget(pages!)).toBeNull()
   })
 
   it('treats a page node as one target with the files of the page', () => {
@@ -81,7 +78,6 @@ describe('navGroups', () => {
     expect(nodeTargets(group)).toEqual(['page:test', 'c.ts'])
     expect(navFolderValues(group, 'page:test')).toEqual([])
     expect(navLocation([group], 'page:test')).toBe('設定/測試頁')
-    expect(singleTarget({ label: '設定', children: [{ label: '測試頁', page: 'page:test' }] })).toBe('page:test')
   })
 
   it('names tables and actions by the table label and sorts them by file name', () => {

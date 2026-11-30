@@ -1,15 +1,20 @@
 // 由範本新增頁面，立即寫入
 import type { TableSummary } from '../shared/api.ts'
-import type { DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest, NewPageResult, ViewLayout, ViewSelection } from '../shared/pageFiles.ts'
+import type { ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest, NewPageResult, ViewLayout, ViewSelection } from '../shared/pageFiles.ts'
+import type { SfcParser } from './childListEdits.ts'
 import type { ProjectTools } from './templates.ts'
-import { LIST_LAYOUTS, pageFileOf, pageFolderOf, pageNameError, VIEW_LAYOUTS, viewError } from '../shared/pageFiles.ts'
+import type { TypeScript } from './vueBuild.ts'
+import { childPageNameError, detailPageFileOf, LIST_LAYOUTS, pageFileOf, pageFolderOf, pageNameError, VIEW_LAYOUTS, viewError } from '../shared/pageFiles.ts'
 import { literalText, propertyKeyText } from '../shared/schema.ts'
 import { schemaFileOf } from '../shared/tableFiles.ts'
 import { ACTIONS_REGISTRY_FILE, actionsFileOf, actionsNameOf } from '../shared/tableKeys.ts'
-import { readProjectFile } from './files.ts'
+import { addChildList } from './childListEdits.ts'
+import { readProjectFile, writeProjectFile } from './files.ts'
 import { listProjectFiles } from './projectFiles.ts'
 import { ACTIONS_REGISTRY, parseRegistry } from './schema/registry.ts'
-import { SchemaEditError } from './schema/schemaEdits.ts'
+import { addRowMember } from './schema/schemaColumns.ts'
+import { ensureNamedImport, SchemaEditError } from './schema/schemaEdits.ts'
+import { findSchemaNodes, parseSource } from './schema/schemaModel.ts'
 import { readActionNames } from './tableActions.ts'
 import { readTableSummary } from './tableSummaries.ts'
 import { fromTemplate, readRequired, readTemplate, replaceOnce, writeOrFail } from './templates.ts'
@@ -17,6 +22,11 @@ import { fromTemplate, readRequired, readTemplate, replaceOnce, writeOrFail } fr
 // 範本的列表頁與詳細頁用到的動作
 type TemplateAction = 'new' | 'bulkDelete' | 'edit' | 'delete'
 type HasAction = (name: TemplateAction) => boolean
+
+/** 新增頁面所用的工具：另有讀取詳細頁的 vue/compiler-sfc */
+export interface PageTools extends ProjectTools {
+  sfc: SfcParser
+}
 
 // 表有的動作。沒有登記於 tableActions 時沒有任何動作，無法讀取時視為有全部的動作
 async function readHasAction ({ ts, root }: ProjectTools, table: string): Promise<HasAction> {
@@ -46,12 +56,12 @@ function cardActionsText (template: string, has: HasAction): string | null {
   if (!has('edit') && !has('delete')) {
     return null
   }
-  const actions = /^ {4}(actions: row => \[.*\]),$/m.exec(template)?.[1]
+  const actions = /^ {4}(actions: \w+ => \[.*\]),$/m.exec(template)?.[1]
   if (actions === undefined) {
     throw new SchemaEditError('範本中找不到卡片的動作。')
   }
-  const edit = has('edit') ? actions : replaceOnce(actions, /\{ \.\.\.edit\(row\)[^}]*\}/, () => 'null')
-  return has('delete') ? edit : replaceOnce(edit, /remove\(row\)/, () => 'null')
+  const edit = has('edit') ? actions : replaceOnce(actions, /\{ \.\.\.edit\(\w+\)[^}]*\}/, () => 'null')
+  return has('delete') ? edit : replaceOnce(edit, /remove\(\w+\)/, () => 'null')
 }
 
 function cardViewText (template: string, view: ViewSelection, has: HasAction): string {
@@ -146,11 +156,56 @@ function detailPageText (template: string, request: DetailPageRequest, has: HasA
   return adjustDetailActions(text, table, has)
 }
 
-// 請求的內容不可使用時的原因。可以使用時為 null
+// 展開頁：依子表有的動作調整 useActions、useRecordPage 與 ListPage 的屬性
+function adjustChildActions (template: string, layout: ListLayout, child: string, has: HasAction): string {
+  const names = [
+    ...has('new') ? ['new: newAction'] : [],
+    ...layout === 'card' && has('edit') ? ['edit'] : [],
+    ...layout === 'card' && has('delete') ? ['delete: remove'] : [],
+  ]
+  let text = template
+  // 父列的 id 只用於新增的子列的預設值
+  if (!has('new')) {
+    text = removeAttribute(text, ':fab')
+    text = replaceOnce(text, /^ +\/\/ 於此新增的子列.*\n/m, () => '')
+    text = replaceOnce(text, /const \{ id, /, () => 'const { ')
+    text = replaceOnce(text, /(useActions\('\w+'), \{ defaults: .*\}\)$/m, (_all, before) => `${before})`)
+  }
+  if (names.length === 0) {
+    text = replaceOnce(text, /^ +import \{ useActions \} from .*\n/m, () => '')
+    return replaceOnce(text, /\n\n +const \{.*\} = useActions\(.*\)$/m, () => '')
+  }
+  return replaceOnce(text, /const \{.*\} = useActions\('\w+'/, () => `const { ${names.join(', ')} } = useActions('${child}'`)
+}
+
+function childPageText (template: string, request: ChildPageRequest, has: HasAction): string {
+  const { table, child, ref, layout, view, title } = request
+  let text = titleText(fromTemplate(template, child).replaceAll('__parent__', table).replaceAll('__ref__', ref), title)
+  if (layout === 'card') {
+    text = replaceOnce(text, /(defineCardView\('\w+', )\{[\s\S]*?\n {2}\}\)/, (_all, before) => `${before}${cardViewText(text, view, has)})`)
+  } else {
+    text = replaceOnce(text, /(const view = defineView\('\w+', )\{.*\}\)$/m, (_all, before) => `${before}{ ${groupText(layout, view).join(', ')} })`)
+    text = replaceOnce(text, /^( +item=)"\w+"$/m, (_all, before) => `${before}"${layout}"`)
+  }
+  return adjustChildActions(text, layout, child, has)
+}
+
+// 子表指向此表的 ref 欄位。沒有時為 null
+function relationError (request: ChildPageRequest, child: TableSummary): string | null {
+  const column = child.columns.find(item => item.key === request.ref)
+  return column?.type === 'ref' && !column.virtual && column.refTable === request.table
+    ? null
+    : `${request.child}.${request.ref} 不是指向 ${request.table} 的 ref 欄位。`
+}
+
+// 請求的內容不可使用時的原因。可以使用時為 null。summary 為各位置的欄位所屬的表，展開頁為子表
 function requestError (request: NewPageRequest, summary: TableSummary, paths: readonly string[]): string | null {
   const reference = request.kind === 'list' && request.reference
-  const error = pageNameError(request.table, request.name, pageFolderOf(request), paths)
-    ?? (!reference && request.title === '' ? '請輸入標題。' : null)
+  const error = (request.kind === 'child'
+    ? childPageNameError(request.table, request.name, paths)
+    : pageNameError(request.table, request.name, pageFolderOf(request), paths))
+  ?? (!reference && request.title === '' ? '請輸入標題。' : null)
+  ?? (request.kind === 'child' ? relationError(request, summary) : null)
   if (error !== null) {
     return error
   }
@@ -160,23 +215,94 @@ function requestError (request: NewPageRequest, summary: TableSummary, paths: re
   return LIST_LAYOUTS.includes(request.layout) ? viewError(request.layout, request.view, summary) : `沒有版面 ${request.layout}。`
 }
 
-/** 由列表或詳細頁的範本建立頁面 */
-export async function createPage (tools: ProjectTools, input: NewPageRequest): Promise<NewPageResult> {
+function templateOf (request: NewPageRequest): string {
+  if (request.kind === 'detail') {
+    return 'detail'
+  }
+  const prefix = request.kind === 'child' ? 'child-' : ''
+  return `${prefix}${request.layout === 'card' ? 'card-list' : 'list'}`
+}
+
+function pageText (template: string, request: NewPageRequest, has: HasAction): string {
+  if (request.kind === 'detail') {
+    return detailPageText(template, request, has)
+  }
+  return request.kind === 'child' ? childPageText(template, request, has) : listPageText(template, request, has)
+}
+
+// 加入子表區塊後的詳細頁，或無法加入的原因
+type DetailEdit = { file: string, text: string, hash: string } | { reason: string }
+
+async function detailEditOf ({ ts, root, sfc }: PageTools, request: ChildPageRequest): Promise<DetailEdit> {
+  const file = detailPageFileOf(request.table)
+  const detail = await readProjectFile(root, file)
+  if (!detail) {
+    return { reason: '這張表沒有詳細頁。' }
+  }
+  const edit = addChildList(sfc, ts, detail.text, { table: request.table, name: request.name, title: request.title })
+  return edit.ok ? { file, text: edit.text, hash: detail.hash } : { reason: edit.reason }
+}
+
+// 父表的 Row 加入子列的 getter 與子表 Row 的型別匯入。父表或子表沒有 Row 介面，或已宣告時不修改
+function childGetterText (ts: TypeScript, parent: string, child: string, request: ChildPageRequest): string {
+  const childRow = findSchemaNodes(ts, parseSource(ts, child)).row?.name.text
+  if (childRow === undefined) {
+    return parent
+  }
+  const text = addRowMember(ts, parent, `$${request.child}_${request.ref}`, `${childRow}[]`, true)
+  return text === parent || request.child === request.table ? text : ensureNamedImport(ts, text, childRow, `./${request.child}`, true)
+}
+
+/** 由列表、詳細頁或展開頁的範本建立頁面。展開頁可一併加入表的詳細頁 */
+export async function createPage (tools: PageTools, input: NewPageRequest): Promise<NewPageResult> {
   const { ts, root } = tools
-  if (input.kind !== 'list' && input.kind !== 'detail') {
+  if (input.kind !== 'list' && input.kind !== 'detail' && input.kind !== 'child') {
     throw new SchemaEditError(`沒有頁面的種類 ${String((input as { kind: unknown }).kind)}。`)
   }
   const request = { ...input, title: input.title.trim() }
-  const schema = await readRequired(root, schemaFileOf(request.table))
+  // 各位置的欄位與動作屬於列出的表，展開頁為子表
+  const listed = request.kind === 'child' ? request.child : request.table
+  const [schema, parent] = await Promise.all([readRequired(root, schemaFileOf(listed)), readRequired(root, schemaFileOf(request.table))])
   const error = requestError(request, readTableSummary(ts, schema.text), await listProjectFiles(root))
   if (error) {
     throw new SchemaEditError(error)
   }
 
-  const templateName = request.kind === 'detail' ? 'detail' : (request.layout === 'card' ? 'card-list' : 'list')
-  const [template, has] = await Promise.all([readTemplate(root, `pages/${templateName}.vue`), readHasAction(tools, request.table)])
-  const text = request.kind === 'detail' ? detailPageText(template, request, has) : listPageText(template, request, has)
+  // 先算出全部的內容，再寫入
+  const [template, has] = await Promise.all([readTemplate(root, `pages/${templateOf(request)}.vue`), readHasAction(tools, listed)])
+  const text = pageText(template, request, has)
   const file = pageFileOf(request.table, request.name, pageFolderOf(request))
+  if (request.kind !== 'child') {
+    await writeOrFail(tools, file, text, null)
+    return { created: [file], edited: [], notice: null }
+  }
+  const parentText = childGetterText(ts, parent.text, schema.text, request)
+  const detail = request.insert ? await detailEditOf(tools, request) : null
+
   await writeOrFail(tools, file, text, null)
-  return { created: [file] }
+  const edited: string[] = []
+  const notices: string[] = []
+  if (parentText !== parent.text) {
+    const written = await writeProjectFile(root, parent.path, parentText, parent.hash, tools.format)
+    if (written.ok) {
+      edited.push(parent.path)
+    } else {
+      notices.push(`已建立展開頁，但父表的 schema 已在別處修改，沒有在 Row 中加入 $${request.child}_${request.ref}。`)
+    }
+  }
+  if (detail !== null) {
+    let reason = 'reason' in detail ? detail.reason : null
+    if (!('reason' in detail)) {
+      const written = await writeProjectFile(root, detail.file, detail.text, detail.hash, tools.format)
+      if (written.ok) {
+        edited.push(detail.file)
+      } else {
+        reason = '詳細頁已在別處修改。'
+      }
+    }
+    if (reason !== null) {
+      notices.push(`已建立展開頁，但沒有在詳細頁加入子表區塊：${reason}`)
+    }
+  }
+  return { created: [file], edited, notice: notices.length > 0 ? notices.join('\n') : null }
 }

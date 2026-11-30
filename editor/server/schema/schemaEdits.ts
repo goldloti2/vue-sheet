@@ -107,19 +107,19 @@ export function moveItem (ts: TypeScript, text: string, arrayPath: SchemaPath, f
   return applyEdits(text, moveListItem(text, listSpanOf(ts, nodes.source, array), from, to))
 }
 
-/** 沒有此具名匯入時加上。有同一來源的一般匯入時加入其中，否則於最後一個匯入之後另加一行 */
-export function ensureNamedImport (ts: TypeScript, text: string, name: string, from: string): string {
+/** 沒有此具名匯入時加上。有同一來源、同一種類的匯入時加入其中，否則於最後一個匯入之後另加一行。typeOnly 為 import type，已有一般匯入時也算已匯入 */
+export function ensureNamedImport (ts: TypeScript, text: string, name: string, from: string, typeOnly = false): string {
   const source = parseSource(ts, text)
   const imports = source.statements.filter((statement): statement is TS.ImportDeclaration => ts.isImportDeclaration(statement))
   const imported = imports.some(declaration => {
     const bindings = declaration.importClause?.namedBindings
-    return !declaration.importClause?.isTypeOnly && bindings && ts.isNamedImports(bindings)
-      && bindings.elements.some(element => !element.isTypeOnly && element.name.text === name)
+    return (typeOnly || !declaration.importClause?.isTypeOnly) && bindings && ts.isNamedImports(bindings)
+      && bindings.elements.some(element => (typeOnly || !element.isTypeOnly) && element.name.text === name)
   })
   if (imported) {
     return text
   }
-  const sameSource = imports.find(declaration => !declaration.importClause?.isTypeOnly
+  const sameSource = imports.find(declaration => Boolean(declaration.importClause?.isTypeOnly) === typeOnly
     && ts.isStringLiteral(declaration.moduleSpecifier) && declaration.moduleSpecifier.text === from
     && declaration.importClause?.namedBindings && ts.isNamedImports(declaration.importClause.namedBindings))
   const bindings = sameSource?.importClause?.namedBindings
@@ -128,6 +128,6 @@ export function ensureNamedImport (ts: TypeScript, text: string, name: string, f
     return applyEdits(text, insertListItem(text, list, bindings.elements.length, name))
   }
   const last = imports.at(-1)
-  const line = `import { ${name} } from ${literalText(from)}\n`
+  const line = `import ${typeOnly ? 'type ' : ''}{ ${name} } from ${literalText(from)}\n`
   return last ? applyEdits(text, [{ from: last.end + 1, to: last.end + 1, insert: line }]) : line + text
 }

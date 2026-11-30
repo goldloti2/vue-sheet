@@ -1,10 +1,23 @@
 <script lang="ts" setup>
-  import type { NewPageRequest, PageFolder, PageKind, ViewLayout, ViewSelection } from '../../../shared/pageFiles'
+  import type { ChildRelation, NewPageRequest, PageFolder, PageKind, ViewLayout, ViewSelection } from '../../../shared/pageFiles'
   import { computed, shallowRef, watch } from 'vue'
   import { usePageFiles } from '@/composables/usePageFiles'
   import { useFilesStore } from '@/stores/files'
   import { routeOfPage } from '../../../shared/navigationForm'
-  import { changeLayout, defaultPageName, defaultPageTitle, defaultView, pageFileOf, pageNameError, VIEW_LAYOUTS, viewError } from '../../../shared/pageFiles'
+  import {
+    changeLayout,
+    childPageNameError,
+    childRelationsOf,
+    defaultChildPageName,
+    defaultPageName,
+    defaultPageTitle,
+    defaultView,
+    detailPageFileOf,
+    pageFileOf,
+    pageNameError,
+    VIEW_LAYOUTS,
+    viewError,
+  } from '../../../shared/pageFiles'
   import ViewPositionFields from './ViewPositionFields.vue'
 
   const open = defineModel<boolean>({ required: true })
@@ -17,8 +30,10 @@
   const files = useFilesStore()
   const pages = usePageFiles()
 
-  // 類型：列表的版面，或詳細頁（header）
-  const layout = shallowRef<ViewLayout>('list')
+  // 類型：列表與展開頁的版面，或詳細頁（header）
+  const type = shallowRef<ViewLayout>('list')
+  // 是否為子表的展開頁
+  const expanded = shallowRef(false)
   const table = shallowRef<string | null>(null)
   const name = shallowRef('')
   const reference = shallowRef(false)
@@ -27,26 +42,31 @@
   const titleEdited = shallowRef(false)
   // 詳細頁是否有標頭
   const hasHeader = shallowRef(true)
-  // 示意圖的各位置：列表為所選的版面，詳細頁為標頭
+  // 展開頁的子表，以及是否在詳細頁加入子表區塊
+  const relation = shallowRef<ChildRelation | null>(null)
+  const insert = shallowRef(true)
+  // 示意圖的各位置：列表為所選的版面，詳細頁為標頭，展開頁為子表的版面
   const view = shallowRef<ViewSelection>({})
   const saving = shallowRef(false)
 
   // 開啟時清空上次的輸入
   watch(open, value => {
     if (value) {
-      layout.value = 'list'
+      type.value = 'list'
+      expanded.value = false
       table.value = null
       name.value = ''
       reference.value = false
       title.value = ''
       titleEdited.value = false
       hasHeader.value = true
+      relation.value = null
+      insert.value = true
       view.value = {}
       saving.value = false
     }
   })
 
-  const layouts = Object.entries(VIEW_LAYOUTS).map(([value, { title }]) => ({ value, title }))
   const tables = computed(() => files.tableOrder.filter(key => files.tables[key]).map(key => ({
     value: key,
     title: files.tables[key]!.label ?? key,
@@ -54,43 +74,98 @@
   })))
   const summary = computed(() => table.value === null ? null : files.tables[table.value] ?? null)
 
-  const kind = computed<PageKind>(() => layout.value === 'header' ? 'detail' : 'list')
+  // 指向所選的表的 ref 欄位。沒有時「展開頁」停用
+  const relations = computed(() => table.value === null ? [] : childRelationsOf(table.value, files.tables, files.tableOrder))
+  const relationKey = (item: ChildRelation) => `${item.child}.${item.ref}`
+  const relationItems = computed(() => relations.value.map(item => ({ value: relationKey(item), title: item.title })))
+  // 展開頁沒有詳細頁的類型
+  const types = computed(() => Object.entries(VIEW_LAYOUTS).map(([value, { title }]) => ({
+    value,
+    title,
+    props: { disabled: expanded.value && value === 'header' },
+  })))
+
+  const kind = computed<PageKind>(() => {
+    if (expanded.value) {
+      return 'child'
+    }
+    return type.value === 'header' ? 'detail' : 'list'
+  })
   const folder = computed<PageFolder>(() => {
-    if (kind.value === 'detail') {
+    if (kind.value !== 'list') {
       return 'row'
     }
     return reference.value ? 'reference' : 'table'
   })
-  const showSketch = computed(() => kind.value === 'list' || hasHeader.value)
+  // 示意圖的欄位所屬的表。展開頁為子表
+  const sketchSummary = computed(() => kind.value === 'child' ? (relation.value ? files.tables[relation.value.child] ?? null : null) : summary.value)
+  const showSketch = computed(() => kind.value !== 'detail' || hasHeader.value)
+  const hasDetail = computed(() => table.value !== null && files.paths.includes(detailPageFileOf(table.value)))
 
-  // 檔名與未修改過的標題改為目前的表與類型的預設值
+  // 檔名與未修改過的標題改為目前的表與類型的預設值。展開頁以子表為準
   function applyNameDefaults (key: string): void {
+    if (kind.value === 'child') {
+      const child = relation.value?.child
+      name.value = child === undefined ? '' : defaultChildPageName(key, child, files.paths)
+      if (!titleEdited.value) {
+        title.value = child === undefined ? '' : defaultPageTitle('child', files.tables[child]?.label ?? child)
+      }
+      return
+    }
     name.value = defaultPageName(key, folder.value, files.paths)
     if (!titleEdited.value) {
       title.value = defaultPageTitle(kind.value, summary.value?.label ?? key)
     }
   }
 
-  // 換表時，檔名、標題與各位置改為此表的預設值
-  function selectTable (key: string): void {
-    table.value = key
-    applyNameDefaults(key)
-    if (summary.value) {
-      view.value = defaultView(layout.value, summary.value)
-    }
+  function resetView (): void {
+    view.value = sketchSummary.value ? defaultView(type.value, sketchSummary.value) : {}
   }
 
-  // 保留兩個類型都有的位置。列表與詳細頁互換時，檔名與標題也改為預設值
-  function selectLayout (value: ViewLayout): void {
+  // 換表時，檔名、標題與各位置改為此表的預設值。新的表沒有子表時，取消展開頁
+  function selectTable (key: string): void {
+    table.value = key
+    relation.value = relations.value[0] ?? null
+    if (relation.value === null) {
+      expanded.value = false
+    }
+    applyNameDefaults(key)
+    resetView()
+  }
+
+  // 保留兩個類型都有的位置。種類改變時，檔名與標題也改為預設值
+  function selectType (value: ViewLayout): void {
     const before = kind.value
-    layout.value = value
-    if (table.value === null || !summary.value) {
+    type.value = value
+    if (table.value === null) {
       return
     }
-    view.value = changeLayout(view.value, value, summary.value)
     if (kind.value !== before) {
       applyNameDefaults(table.value)
     }
+    if (sketchSummary.value) {
+      view.value = changeLayout(view.value, value, sketchSummary.value)
+    }
+  }
+
+  // 展開頁與其他頁面的欄位屬於不同的表，切換時檔名、標題與各位置改為預設值
+  function selectExpanded (value: boolean | null): void {
+    expanded.value = value === true
+    if (table.value === null) {
+      return
+    }
+    relation.value ??= relations.value[0] ?? null
+    applyNameDefaults(table.value)
+    resetView()
+  }
+
+  // 換子表時，檔名、標題與各位置改為此子表的預設值
+  function selectRelation (value: string): void {
+    relation.value = relations.value.find(item => relationKey(item) === value) ?? null
+    if (table.value !== null) {
+      applyNameDefaults(table.value)
+    }
+    resetView()
   }
 
   function editTitle (value: string): void {
@@ -110,10 +185,19 @@
     hasHeader.value = value === true
   }
 
+  function selectInsert (value: boolean | null): void {
+    insert.value = value === true
+  }
+
   // 建立中不檢查：新頁面寫入後，檔案已在 paths 中
-  const nameError = computed(() => table.value === null || name.value === '' || saving.value
-    ? null
-    : pageNameError(table.value, name.value, folder.value, files.paths))
+  const nameError = computed(() => {
+    if (table.value === null || name.value === '' || saving.value) {
+      return null
+    }
+    return kind.value === 'child'
+      ? childPageNameError(table.value, name.value, files.paths)
+      : pageNameError(table.value, name.value, folder.value, files.paths)
+  })
   // 沒有錯誤時，於檔名下方顯示網址。引用畫面沒有網址，改為顯示路徑
   const nameHint = computed(() => {
     if (table.value === null || name.value === '' || nameError.value !== null) {
@@ -125,16 +209,21 @@
     return reference.value ? `_ref/${name.value}.vue` : routeOfPage(pageFileOf(table.value, name.value, 'table')) ?? ''
   })
   const valid = computed(() => summary.value !== null
+    && sketchSummary.value !== null
     && name.value !== ''
     && nameError.value === null
     && (folder.value === 'reference' || title.value.trim() !== '')
-    && (!showSketch.value || viewError(layout.value, view.value, summary.value) === null))
+    && (!showSketch.value || viewError(type.value, view.value, sketchSummary.value) === null))
 
   function requestOf (key: string): NewPageRequest {
     const base = { table: key, name: name.value }
-    const value = layout.value
+    const value = type.value
     if (value === 'header') {
       return { ...base, kind: 'detail', title: title.value.trim(), header: hasHeader.value ? view.value : null }
+    }
+    if (expanded.value) {
+      const { child, ref } = relation.value!
+      return { ...base, kind: 'child', child, ref, title: title.value.trim(), layout: value, view: view.value, insert: insert.value && hasDetail.value }
     }
     return {
       ...base,
@@ -189,21 +278,45 @@
             :hint="nameHint"
             label="檔名"
             persistent-hint
-            :prefix="kind === 'detail' ? '[id]/' : undefined"
+            :prefix="folder === 'row' ? '[id]/' : undefined"
             variant="outlined"
             @keydown.enter="submit"
           />
 
+          <div class="new-page-dialog__type">
+            <v-select
+              class="new-page-dialog__layout"
+              density="compact"
+              :disabled="saving"
+              hide-details
+              :items="types"
+              label="類型"
+              :model-value="type"
+              variant="outlined"
+              @update:model-value="selectType"
+            />
+
+            <!-- 沒有子表或類型為詳細頁時停用 -->
+            <v-checkbox
+              density="compact"
+              :disabled="saving || relations.length === 0 || type === 'header'"
+              hide-details
+              label="展開頁"
+              :model-value="expanded"
+              @update:model-value="selectExpanded"
+            />
+          </div>
+
           <v-select
-            class="new-page-dialog__layout"
+            v-if="kind === 'child'"
             density="compact"
             :disabled="saving"
             hide-details
-            :items="layouts"
-            label="類型"
-            :model-value="layout"
+            :items="relationItems"
+            label="子表"
+            :model-value="relation ? relationKey(relation) : null"
             variant="outlined"
-            @update:model-value="selectLayout"
+            @update:model-value="selectRelation"
           />
 
           <v-text-field
@@ -230,7 +343,7 @@
           />
 
           <v-checkbox
-            v-else
+            v-else-if="kind === 'detail'"
             density="compact"
             :disabled="saving"
             hide-details
@@ -239,7 +352,17 @@
             @update:model-value="selectHeader"
           />
 
-          <template v-if="showSketch">
+          <v-checkbox
+            v-else
+            density="compact"
+            :disabled="saving || !hasDetail"
+            hide-details
+            :label="hasDetail ? '在詳細頁加入子表區塊' : '在詳細頁加入子表區塊（沒有詳細頁）'"
+            :model-value="insert && hasDetail"
+            @update:model-value="selectInsert"
+          />
+
+          <template v-if="showSketch && sketchSummary">
             <!-- 頁面的設定與各位置的欄位之間。v-divider 的文字只能置中，靠左須自行排列 -->
             <div class="new-page-dialog__section">
               <span class="new-page-dialog__section-label text-body-small text-medium-emphasis">版面配置</span>
@@ -249,8 +372,8 @@
             <ViewPositionFields
               v-model:view="view"
               :disabled="saving"
-              :layout="layout"
-              :summary="summary"
+              :layout="type"
+              :summary="sketchSummary"
             />
           </template>
         </template>
@@ -290,6 +413,12 @@
 .new-page-dialog__section-label {
   flex: none;
   white-space: nowrap;
+}
+
+.new-page-dialog__type {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .new-page-dialog__layout {

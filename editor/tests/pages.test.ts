@@ -1,10 +1,11 @@
-import type { ProjectTools } from '../server/templates'
-import type { DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest } from '../shared/pageFiles'
+import type { PageTools } from '../server/pages'
+import type { ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest } from '../shared/pageFiles'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { loadSfcParser } from '../server/childListEdits'
 import { createPage } from '../server/pages'
 import { listProjectFiles } from '../server/projectFiles'
 import { replaceOnce } from '../server/templates'
@@ -25,7 +26,7 @@ const SCHEMA = `export const orderSchema: TableSchema<OrderRow> = {
 
 // 暫存資料夾中的小專案。範本自 repo 複製，只讀取
 let root: string
-let tools: ProjectTools
+let tools: PageTools
 
 async function put (file: string, text: string): Promise<void> {
   await mkdir(path.dirname(path.join(root, file)), { recursive: true })
@@ -58,7 +59,8 @@ beforeEach(async () => {
   await put('vue-build/src/schema/tables/order.ts', SCHEMA)
   await put('vue-build/src/composables/actions/index.ts', 'export const tableActions = {\n  order: useOrderActions,\n}\n')
   await putActions('new: 1, bulkDelete: 1, edit, delete: 1')
-  tools = { ts: await loadTypeScript(path.join(repoRoot, 'vue-build')), root, format: async (_file, text) => text }
+  const vueBuild = path.join(repoRoot, 'vue-build')
+  tools = { ts: await loadTypeScript(vueBuild), sfc: await loadSfcParser(vueBuild), root, format: async (_file, text) => text }
 }, 30_000)
 
 afterEach(async () => {
@@ -276,6 +278,181 @@ describe('detail pages', () => {
 
     await expect(createDetail()).rejects.toThrow('已有檔案 index.vue。')
     expect(await read(DETAIL)).toBe('existing')
+  })
+})
+
+const LINE_SCHEMA = `export const lineSchema: TableSchema<LineRow> = {
+  tableLabel: '明細',
+  labelColumn: 'item',
+  columns: [
+    { key: 'item', label: '品名', type: 'text' },
+    { key: 'order', label: '訂單', type: 'ref', refTable: 'order' },
+    { key: 'photo', label: '照片', type: 'image' },
+  ],
+}
+`
+
+const CHILD = 'vue-build/src/pages/order/[id]/line.vue'
+
+describe('expanded pages', () => {
+  async function putLineActions (names: string): Promise<void> {
+    await put('vue-build/src/composables/actions/useLineActions.ts', `export function useLineActions () {\n  return { ${names} }\n}\n`)
+  }
+
+  function createChild (overrides: Partial<ChildPageRequest> = {}) {
+    return createPage(tools, { kind: 'child', table: 'order', child: 'line', ref: 'order', name: 'line', title: '明細', layout: 'list', view: { title: 'item' }, insert: false, ...overrides })
+  }
+
+  async function childText (overrides: Partial<ChildPageRequest> = {}): Promise<string> {
+    return read((await createChild(overrides)).created[0]!)
+  }
+
+  beforeEach(async () => {
+    await put('vue-build/src/schema/tables/line.ts', LINE_SCHEMA)
+    await put('vue-build/src/composables/actions/index.ts', 'export const tableActions = {\n  order: useOrderActions,\n  line: useLineActions,\n}\n')
+    await putLineActions('new: 1, edit, delete: 1')
+  })
+
+  it.each<ListLayout>(['list', 'profile', 'gallery'])('copies the expanded page template for %s', async layout => {
+    const result = await createChild({ layout, view: { title: 'item', image: 'photo' } })
+    const text = await read(result.created[0]!)
+
+    expect(result).toEqual({ created: [CHILD], edited: [], notice: null })
+    expect(text.startsWith('<route lang="json5">\n{ meta: { title: \'明細\' } }')).toBe(true)
+    expect(text).toContain('const { id, row, loading, error } = useRecordPage(\'order\')')
+    expect(text).toContain('const view = defineView(\'line\', { title: \'item\', image: \'photo\' })')
+    expect(text).toContain('const { new: newAction } = useActions(\'line\', { defaults: () => ({ order: id.value }) })')
+    expect(text).toContain(`    item="${layout}"\n`)
+    expect(text).toContain('    :rows="row?.$line_order ?? []"\n')
+    expect(text).toContain(':row-to="child => `/line/${child.id}`"')
+  })
+
+  it('copies the card template of the expanded page', async () => {
+    const text = await childText({ layout: 'card', view: { 'header.title': 'item', 'body.image': 'photo' } })
+
+    expect(text).toContain([
+      'defineCardView(\'line\', {',
+      '    header: { title: \'item\' },',
+      '    body: { image: \'photo\' },',
+      '    actions: child => [{ ...edit(child), display: \'text\' }, null, null, remove(child)],',
+      '  })',
+    ].join('\n'))
+    expect(text).toContain('const { new: newAction, edit, delete: remove } = useActions(\'line\', { defaults: () => ({ order: id.value }) })')
+    expect(text).toContain('    item="card"\n')
+    expect(text).toContain('    :rows="row?.$line_order ?? []"\n')
+  })
+
+  it.each<ListLayout>(['list', 'profile', 'gallery', 'card'])('leaves no placeholder and no template column in %s', async layout => {
+    const text = await childText({ layout, view: { [layout === 'card' ? 'header.title' : 'title']: 'item' } })
+
+    expect(text).not.toContain('複製到')
+    expect(text).not.toContain('__')
+    expect(text).not.toContain('子表\'')
+    expect(text).not.toMatch(/'(?:name|date|amount)'/)
+  })
+
+  it('has no FAB and no default value without new', async () => {
+    await putLineActions('edit, delete: 1')
+    const text = await childText({ layout: 'card', view: { 'header.title': 'item' } })
+
+    expect(text).not.toMatch(/:fab|defaults|newAction|於此新增/)
+    expect(text).toContain('const { row, loading, error } = useRecordPage(\'order\')')
+    expect(text).toContain('const { edit, delete: remove } = useActions(\'line\')\n')
+  })
+
+  it('leaves an empty card action when only edit exists', async () => {
+    await putLineActions('new: 1, edit')
+
+    expect(await childText({ layout: 'card', view: { 'header.title': 'item' } })).toContain('actions: child => [{ ...edit(child), display: \'text\' }, null, null, null],')
+  })
+
+  it.each<ListLayout>(['list', 'card'])('does not call useActions when %s uses no action', async layout => {
+    await putLineActions('goToOrder')
+    const text = await childText({ layout, view: { [layout === 'card' ? 'header.title' : 'title']: 'item' } })
+
+    expect(text).not.toMatch(/useActions|:fab|actions: child|\{ id,/)
+    expect(text).toContain('const { row, loading, error } = useRecordPage(\'order\')')
+  })
+
+  it.each<[string, Partial<ChildPageRequest>]>([
+    ['a column that is not a ref', { ref: 'item' }],
+    ['a ref to another table', { table: 'line', ref: 'order', name: 'sub' }],
+    ['a column of the parent', { view: { title: 'total' } }],
+    ['the name index', { name: 'index' }],
+    ['a missing child table', { child: 'missing' }],
+    ['an empty title', { title: '' }],
+  ])('rejects %s', async (_name, overrides) => {
+    const before = await listProjectFiles(root)
+
+    await expect(createChild(overrides)).rejects.toThrow()
+    expect(await listProjectFiles(root)).toEqual(before)
+  })
+
+  it('keeps an existing file', async () => {
+    await put(CHILD, 'existing')
+
+    await expect(createChild()).rejects.toThrow('已有檔案 line.vue。')
+    expect(await read(CHILD)).toBe('existing')
+  })
+
+  it('puts the block in the detail page', async () => {
+    await createDetail()
+    const result = await createChild({ insert: true })
+    const detail = await read(DETAIL)
+
+    expect(result).toEqual({ created: [CHILD], edited: [DETAIL], notice: null })
+    expect(detail).toContain('  import ChildList from \'@/components/ui/page/ChildList.vue\'\n  import LinePage from \'./line.vue\'\n')
+    expect(detail).toContain('    <ChildList title="明細" :to="`/order/${id}/line`">\n      <LinePage />\n    </ChildList>\n  </DetailPage>')
+  })
+
+  it('declares the getter of the child rows in the Row of the parent', async () => {
+    const parent = `import type { RowBase, TableSchema } from '../types'\n\nexport interface OrderRow extends RowBase {\n  title: string | null\n}\n\n${SCHEMA}`
+    await put('vue-build/src/schema/tables/order.ts', parent)
+    await put('vue-build/src/schema/tables/line.ts', `import type { RowBase, TableSchema } from '../types'\n\nexport interface LineRow extends RowBase {\n  item: string | null\n}\n\n${LINE_SCHEMA}`)
+    const result = await createChild()
+    const text = await read('vue-build/src/schema/tables/order.ts')
+
+    expect(result.edited).toEqual(['vue-build/src/schema/tables/order.ts'])
+    expect(text).toContain('import type { LineRow } from \'./line\'\n')
+    expect(text).toContain('  title: string | null\n  readonly $line_order: LineRow[]\n}')
+
+    const again = await createChild({ name: 'lines' })
+
+    expect(again.edited).toEqual([])
+    expect(await read('vue-build/src/schema/tables/order.ts')).toBe(text)
+  })
+
+  it('does not import the Row of the table itself', async () => {
+    await put('vue-build/src/schema/tables/order.ts', `import type { RowBase, TableSchema } from '../types'\n\nexport interface OrderRow extends RowBase {\n  title: string | null\n}\n\n${SCHEMA.replace('    { key: \'photo\'', '    { key: \'parent\', label: \'上層\', type: \'ref\', refTable: \'order\' },\n    { key: \'photo\'')}`)
+    await createPage(tools, { kind: 'child', table: 'order', child: 'order', ref: 'parent', name: 'children', title: '下層', layout: 'list', view: { title: 'title' }, insert: false })
+    const text = await read('vue-build/src/schema/tables/order.ts')
+
+    expect(text).toContain('  readonly $order_parent: OrderRow[]\n}')
+    expect(text).not.toContain('./order')
+  })
+
+  it('does not change the detail page without insert', async () => {
+    const before = await createDetail()
+
+    expect((await createChild()).edited).toEqual([])
+    expect(await read(DETAIL)).toBe(before)
+  })
+
+  it.each([
+    ['there is no detail page', null, '沒有詳細頁'],
+    ['the detail page cannot be read', '<template>\n  <div />\n</template>\n', '<script setup>'],
+  ])('creates only the expanded page when %s', async (_name, detail, reason) => {
+    if (detail !== null) {
+      await put(DETAIL, detail)
+    }
+    const result = await createChild({ insert: true })
+
+    expect(result.created).toEqual([CHILD])
+    expect(result.edited).toEqual([])
+    expect(result.notice).toContain(reason)
+    if (detail !== null) {
+      expect(await read(DETAIL)).toBe(detail)
+    }
   })
 })
 

@@ -3,10 +3,11 @@ import { createPage } from '@/api'
 import { useCleanCheck } from '@/composables/useCleanCheck'
 import { useFilesStore } from '@/stores/files'
 import { usePreviewStore } from '@/stores/preview'
+import { detailPageFileOf } from '../../shared/pageFiles'
 import { schemaFileOf } from '../../shared/tableFiles'
 import { actionsFileOf } from '../../shared/tableKeys'
 
-// 新增頁面立即寫入。讀取的 schema 檔或動作檔有未儲存的修改時不執行。建立後依設定在預覽中開啟
+// 新增頁面立即寫入。讀取或修改的 schema 檔、動作檔或詳細頁有未儲存的修改時不執行。建立後依設定在預覽中開啟
 export function usePageFiles () {
   const files = useFilesStore()
   const preview = usePreviewStore()
@@ -14,7 +15,10 @@ export function usePageFiles () {
 
   /** 建立成功時開啟新頁面，回傳 true */
   async function create (request: NewPageRequest): Promise<boolean> {
-    if (!checkClean([schemaFileOf(request.table), actionsFileOf(request.table)], '新增頁面')) {
+    // 各位置的欄位與動作屬於列出的表，展開頁為子表。展開頁另修改父表的 schema 與詳細頁
+    const listed = request.kind === 'child' ? request.child : request.table
+    const parent = request.kind === 'child' ? [schemaFileOf(request.table), ...request.insert ? [detailPageFileOf(request.table)] : []] : []
+    if (!checkClean([schemaFileOf(listed), actionsFileOf(listed), ...parent], '新增頁面')) {
       return false
     }
     let result: NewPageResult
@@ -25,6 +29,9 @@ export function usePageFiles () {
       return false
     }
     await files.open(result.created[0]!)
+    if (result.notice !== null) {
+      files.message = result.notice
+    }
     if (preview.openCreatedPages) {
       preview.openPage(result.created[0]!)
     }

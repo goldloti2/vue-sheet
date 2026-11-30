@@ -22,6 +22,7 @@ import { REGISTRY_FILE, tableKeyOf } from '../shared/tableKeys.ts'
 import { type CodeRequest, type CompletionRequest, hasTypeScriptService } from '../shared/typescript.ts'
 import { applyAppConfigEdits, parseAppConfig } from './appConfig.ts'
 import { type Checks, createChecks } from './checks.ts'
+import { loadSfcParser } from './childListEdits.ts'
 import { applyConfigEdits, parseConfig, readConfigTables } from './configGs.ts'
 import { createLinter } from './eslint.ts'
 import { hashText, readProjectFile, writeProjectFile } from './files.ts'
@@ -236,7 +237,7 @@ export function editorService ({ root }: ServiceOptions): Plugin {
         },
         'POST /page/create': async req => {
           const body = await json<NewPageRequest>(req)
-          return [200, await createPage({ ts: await loadTypeScript(vueBuildRoot), root, format: checks.format }, body)]
+          return [200, await createPage({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format }, body)]
         },
         'POST /mock-tables/parse': async req => [200, parseMockTables(await loadTypeScript(vueBuildRoot), (await json<{ text: string }>(req)).text)],
         'POST /mock-tables/edit': async req => {

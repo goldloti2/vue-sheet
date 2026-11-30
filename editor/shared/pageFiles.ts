@@ -2,7 +2,7 @@
 import type { TableColumn, TableSummary } from './api.ts'
 import { PAGES_DIR } from './tableFiles.ts'
 
-export type PageKind = 'list' | 'detail'
+export type PageKind = 'list' | 'detail' | 'child'
 
 export type ListLayout = 'list' | 'profile' | 'gallery' | 'card'
 
@@ -45,11 +45,36 @@ export interface DetailPageRequest extends PageRequestBase {
   header: ViewSelection | null
 }
 
-export type NewPageRequest = ListPageRequest | DetailPageRequest
+/** 子表的展開頁。table 為父表，檔案位於父表的 [id]/ */
+export interface ChildPageRequest extends PageRequestBase {
+  kind: 'child'
+  /** 子表 */
+  child: string
+  /** 子表指向父表的 ref 欄位的 key */
+  ref: string
+  layout: ListLayout
+  view: ViewSelection
+  /** 在父表的詳細頁加入子表區塊 */
+  insert: boolean
+}
+
+export type NewPageRequest = ListPageRequest | DetailPageRequest | ChildPageRequest
 
 export interface NewPageResult {
   /** 新建的檔案 */
   created: string[]
+  /** 修改的既有檔案 */
+  edited: string[]
+  /** 須告知使用者的事，例如無法加入子表區塊的原因 */
+  notice: string | null
+}
+
+/** 指向一張表的 ref 欄位，即一份展開頁的子表 */
+export interface ChildRelation {
+  child: string
+  ref: string
+  /** 選單中的名稱：子表名（欄位名） */
+  title: string
 }
 
 /** 每一列的稱呼，於 labelColumn 未設定時使用 */
@@ -84,7 +109,7 @@ export const VIEW_LAYOUTS: Readonly<Record<ViewLayout, { title: string, position
 const FOLDER_PATHS: Readonly<Record<PageFolder, string>> = { table: '', reference: '_ref/', row: '[id]/' }
 
 export function pageFolderOf (request: NewPageRequest): PageFolder {
-  if (request.kind === 'detail') {
+  if (request.kind !== 'list') {
     return 'row'
   }
   return request.reference ? 'reference' : 'table'
@@ -117,7 +142,32 @@ export function defaultPageName (table: string, folder: PageFolder, paths: reado
   return paths.includes(pageFileOf(table, name, folder)) ? '' : name
 }
 
-/** 標題的預設值：列表為表名，詳細頁為表名加「詳細」 */
+/** 表的詳細頁 */
+export function detailPageFileOf (table: string): string {
+  return pageFileOf(table, 'index', 'row')
+}
+
+/** 展開頁的檔名不可使用時的原因。index 留給詳細頁 */
+export function childPageNameError (table: string, name: string, paths: readonly string[]): string | null {
+  return name === 'index' ? 'index 為詳細頁的檔名，展開頁不能使用。' : pageNameError(table, name, 'row', paths)
+}
+
+/** 展開頁的檔名的預設值：子表的代號。已有此檔時為空白 */
+export function defaultChildPageName (table: string, child: string, paths: readonly string[]): string {
+  return paths.includes(pageFileOf(table, child, 'row')) ? '' : child
+}
+
+/** 指向此表的 ref 欄位，依 schemas 的順序。虛擬欄位與沒有登記的子表除外 */
+export function childRelationsOf (table: string, tables: Readonly<Record<string, TableSummary>>, order: readonly string[]): ChildRelation[] {
+  return order.flatMap(child => {
+    const summary = tables[child]
+    return (summary?.columns ?? [])
+      .filter(column => column.type === 'ref' && !column.virtual && column.refTable === table)
+      .map(column => ({ child, ref: column.key, title: `${summary!.label ?? child}（${column.label ?? column.key}）` }))
+  })
+}
+
+/** 標題的預設值：列表與展開頁為表名，詳細頁為表名加「詳細」。展開頁的表名為子表的表名 */
 export function defaultPageTitle (kind: PageKind, label: string): string {
   return kind === 'detail' ? `${label}詳細` : label
 }

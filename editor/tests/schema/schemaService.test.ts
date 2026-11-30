@@ -73,4 +73,20 @@ describe('ensureNamedImport', () => {
 
     expect(ensureNamedImport(context.ts, text, 'prefixedId', '../types')).toBe(text)
   })
+
+  it('adds a type to an import type from the same source', () => {
+    const text = 'import type { A } from \'./a\'\nimport { b } from \'./a\'\n'
+
+    expect(ensureNamedImport(context.ts, text, 'ARow', './a', true)).toBe('import type { A, ARow } from \'./a\'\nimport { b } from \'./a\'\n')
+  })
+
+  it('adds an import type line', () => {
+    const text = 'import { b } from \'./a\'\n\nconst x = 1\n'
+
+    expect(ensureNamedImport(context.ts, text, 'ARow', './a', true)).toBe('import { b } from \'./a\'\nimport type { ARow } from \'./a\'\n\nconst x = 1\n')
+  })
+
+  it.each(['import type { ARow } from \'./a\'\n', 'import { ARow } from \'./a\'\n'])('keeps a type that is imported already in %s', text => {
+    expect(ensureNamedImport(context.ts, text, 'ARow', './a', true)).toBe(text)
+  })
 })

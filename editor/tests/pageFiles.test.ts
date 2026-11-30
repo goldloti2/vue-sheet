@@ -1,7 +1,7 @@
 import type { TableSummary } from '../shared/api'
 import type { ViewLayout } from '../shared/pageFiles'
 import { describe, expect, it } from 'vitest'
-import { changeLayout, defaultPageName, defaultPageTitle, defaultView, pageFileOf, pageFolderOf, pageNameError, positionOptions, positionsOf, VIEW_LAYOUTS, viewError } from '../shared/pageFiles'
+import { changeLayout, childPageNameError, childRelationsOf, defaultChildPageName, defaultPageName, defaultPageTitle, defaultView, detailPageFileOf, pageFileOf, pageFolderOf, pageNameError, positionOptions, positionsOf, VIEW_LAYOUTS, viewError } from '../shared/pageFiles'
 
 function summaryOf (types: Record<string, string>, labelColumn: string | null = 'name'): TableSummary {
   return {
@@ -88,6 +88,51 @@ describe('detail page names', () => {
   it('adds 詳細 to the default title', () => {
     expect(defaultPageTitle('detail', '訂單')).toBe('訂單詳細')
     expect(defaultPageTitle('list', '訂單')).toBe('訂單')
+  })
+})
+
+describe('expanded pages', () => {
+  const paths = [detailPageFileOf('order'), 'vue-build/src/pages/order/[id]/line.vue']
+
+  function childOf (label: string | null, columns: TableSummary['columns']): TableSummary {
+    return { label, variable: null, virtual: false, idColumn: null, labelColumn: null, columns }
+  }
+
+  const ref = (key: string, refTable: string, label: string | null = null, virtual = false) => ({ key, label, type: 'ref', virtual, header: null, refTable })
+
+  it('lists the ref columns that point to the table in the order of schemas', () => {
+    const tables = {
+      line: childOf('明細', [ref('order', 'order', '訂單'), ref('product', 'product')]),
+      payment: childOf(null, [ref('order', 'order'), ref('refund', 'order', '退款'), ref('total', 'order', null, true)]),
+      order: plain,
+    }
+
+    expect(childRelationsOf('order', tables, ['payment', 'missing', 'line', 'order'])).toEqual([
+      { child: 'payment', ref: 'order', title: 'payment（order）' },
+      { child: 'payment', ref: 'refund', title: 'payment（退款）' },
+      { child: 'line', ref: 'order', title: '明細（訂單）' },
+    ])
+    expect(childRelationsOf('product', tables, ['line', 'payment'])).toEqual([{ child: 'line', ref: 'product', title: '明細（product）' }])
+    expect(childRelationsOf('customer', tables, ['line', 'payment'])).toEqual([])
+  })
+
+  it('puts the file in [id]/ of the parent', () => {
+    expect(pageFolderOf({ kind: 'child', table: 'order', child: 'line', ref: 'order', name: 'line', title: '', layout: 'list', view: {}, insert: true })).toBe('row')
+  })
+
+  it('defaults to the child table until the file exists', () => {
+    expect(defaultChildPageName('order', 'line', paths)).toBe('')
+    expect(defaultChildPageName('order', 'payment', paths)).toBe('payment')
+  })
+
+  it('rejects index and the files in [id]/', () => {
+    expect(childPageNameError('customer', 'index', [])).toContain('index')
+    expect(childPageNameError('order', 'line', paths)).toContain('已有檔案')
+    expect(childPageNameError('order', 'payment', paths)).toBeNull()
+  })
+
+  it('uses the child table name as the default title', () => {
+    expect(defaultPageTitle('child', '明細')).toBe('明細')
   })
 })
 

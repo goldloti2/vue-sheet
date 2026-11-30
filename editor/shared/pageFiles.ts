@@ -39,10 +39,24 @@ export interface ListPageRequest extends PageRequestBase {
   view: ViewSelection
 }
 
+/** 新的詳細頁中的一個子表區塊 */
+export interface ChildBlockRequest {
+  child: string
+  ref: string
+  /** 展開頁的檔名，位於詳細頁的 [id]/ */
+  name: string
+  /** 區塊的標題，新的展開頁也以此為標題 */
+  title: string
+  /** 新的展開頁的版面與各位置。null 時使用現有的展開頁 */
+  page: { layout: ListLayout, view: ViewSelection } | null
+}
+
 export interface DetailPageRequest extends PageRequestBase {
   kind: 'detail'
   /** 標頭的各位置。null 時沒有標頭 */
   header: ViewSelection | null
+  /** 依序加在欄位區下方的子表區塊 */
+  children: ChildBlockRequest[]
 }
 
 /** 子表的展開頁。table 為父表，檔案位於父表的 [id]/ */

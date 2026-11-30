@@ -127,6 +127,7 @@
   2. 取代 `__table__` 與 `<route>` 中的標題。
   3. 以所選的欄位取代標頭的 `defineView` 的內容。沒有標頭時，刪除 `defineView` 與 `DetailPage` 的 `header`。
   4. 刪除表沒有的動作。
+  5. 有子表區塊時，依序產生新的展開頁（與新增展開頁的步驟 1 至 5 相同），再以加入子表區塊的程式在詳細頁中加入每一個區塊。使用現有的展開頁時，確認其中讀取這條關聯的 getter。
 - 新增展開頁時，服務複製 `child-list.vue`，版面為 card 時複製 `child-card-list.vue`，寫入父表的 `[id]/`：
   1. 刪除開頭「複製到」的註解。
   2. 以子表取代 `__table__`，以父表取代 `__parent__`，以 ref 欄位取代 `__ref__`，並取代 `<route>` 中的標題與 `item`。
@@ -134,7 +135,9 @@
   4. 刪除子表沒有的動作。
   5. 父表的 Row 介面沒有子列的 getter 時，加入 getter 的宣告與子表 Row 的型別匯入。
   6. 須加入子表區塊時，以 vue-build 的 `vue/compiler-sfc` 讀取父表的詳細頁，找出 `DetailPage` 與 default slot 的位置。`<script setup>` 的名稱以 TypeScript 的 parser 讀取。
-- 先算出全部的內容，再寫入。依序寫入展開頁、父表的 schema 與詳細頁。父表的 schema 或詳細頁無法修改時，回傳原因，展開頁照常建立。
+- 先算出全部的內容，再寫入。
+  - 新增展開頁時，依序寫入展開頁、父表的 schema 與詳細頁。父表的 schema 或詳細頁無法修改時，回傳原因，展開頁照常建立。
+  - 新增詳細頁時，依序寫入新的展開頁、詳細頁與這張表的 schema。schema 無法修改時，回傳原因，頁面照常建立。
 - 範本中找不到要修改的位置時，服務不寫入檔案。
 - 表的動作取自 `use表名Actions` 回傳的物件，以 TypeScript 的 parser 讀取。
   - 表沒有登記於 `tableActions` 時，視為沒有任何動作。

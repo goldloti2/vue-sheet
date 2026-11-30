@@ -1,0 +1,213 @@
+import type { TableSummary } from '../shared/api'
+import type { PageFormSource } from '../src/composables/usePageForm'
+import { describe, expect, it } from 'vitest'
+import { reactive, shallowRef } from 'vue'
+import { detailPageFileOf, pageFileOf } from '../shared/pageFiles'
+import { useNewPageForms } from '../src/composables/useNewPageForms'
+import { usePageForm } from '../src/composables/usePageForm'
+
+function summaryOf (label: string, columns: TableSummary['columns']): TableSummary {
+  return { label, variable: `${label}Schema`, virtual: false, idColumn: null, labelColumn: 'name', columns }
+}
+
+function column (key: string, type: string, refTable: string | null = null): TableSummary['columns'][number] {
+  return { key, label: null, type, virtual: false, header: null, refTable }
+}
+
+// 明細與備註指向訂單。extra 為明細的其他欄位
+function sourceOf (paths: string[] = [], extra: TableSummary['columns'] = []): PageFormSource {
+  return reactive({
+    paths,
+    tableOrder: ['order', 'line', 'note'],
+    tables: {
+      order: summaryOf('訂單', [column('name', 'text')]),
+      line: summaryOf('明細', [column('name', 'text'), column('order', 'ref', 'order'), ...extra]),
+      note: summaryOf('備註', [column('name', 'text'), column('order', 'ref', 'order')]),
+    },
+  })
+}
+
+const LINE = pageFileOf('order', 'line', 'row')
+
+describe('usePageForm', () => {
+  it('starts with the defaults of the table', () => {
+    const form = reactive(usePageForm(sourceOf()))
+    form.selectTable('order')
+
+    expect(form.name).toBe('index')
+    expect(form.title).toBe('訂單')
+    expect(form.view).toEqual({ title: 'name' })
+    expect(form.requestOf()).toEqual({ table: 'order', name: 'index', kind: 'list', reference: false, title: '訂單', layout: 'list', view: { title: 'name' } })
+  })
+
+  it('changes the name and the title for a detail page and keeps an edited title', () => {
+    const form = reactive(usePageForm(sourceOf([pageFileOf('order', 'index', 'table')])))
+    form.selectTable('order')
+    expect(form.name).toBe('')
+
+    form.selectType('header')
+    expect(form.kind).toBe('detail')
+    expect(form.name).toBe('index')
+    expect(form.title).toBe('訂單詳細')
+
+    form.editTitle('自訂')
+    form.selectType('list')
+    expect(form.title).toBe('自訂')
+  })
+
+  it('uses the child table for an expanded page', () => {
+    const form = reactive(usePageForm(sourceOf([detailPageFileOf('order')])))
+    form.selectTable('order')
+    form.selectExpanded(true)
+
+    expect(form.kind).toBe('child')
+    expect(form.name).toBe('line')
+    expect(form.title).toBe('明細')
+    expect(form.requestOf()).toEqual({ table: 'order', name: 'line', kind: 'child', child: 'line', ref: 'order', title: '明細', layout: 'list', view: { title: 'name' }, insert: true })
+  })
+
+  it('turns off the expanded page for a table without child tables', () => {
+    const form = reactive(usePageForm(sourceOf()))
+    form.selectTable('order')
+    form.selectExpanded(true)
+    form.selectTable('note')
+
+    expect(form.expanded).toBe(false)
+    expect(form.relations).toEqual([])
+  })
+
+  it('does not check the name while paused', () => {
+    const paused = shallowRef(false)
+    const form = reactive(usePageForm(sourceOf([pageFileOf('order', 'index', 'table')]), { paused: () => paused.value }))
+    form.selectTable('order')
+    form.editName('index')
+    expect(form.nameError).not.toBeNull()
+
+    paused.value = true
+    expect(form.valid).toBe(true)
+  })
+})
+
+describe('child blocks of a detail page', () => {
+  function detailForm (source: PageFormSource) {
+    const form = reactive(usePageForm(source))
+    form.selectTable('order')
+    form.selectType('header')
+    return form
+  }
+
+  it('lists every relation to the table and marks the existing expanded pages', () => {
+    const form = detailForm(sourceOf([LINE]))
+
+    expect(form.blockItems.map(item => [item.key, item.existing])).toEqual([['line.order', true], ['note.order', false]])
+  })
+
+  it('has no blocks for other kinds of pages', () => {
+    const form = reactive(usePageForm(sourceOf()))
+    form.selectTable('order')
+
+    expect(form.blockItems).toEqual([])
+  })
+
+  it('clears the blocks when the table or the type changes', () => {
+    const form = detailForm(sourceOf())
+    form.selectBlock('line.order', true)
+    form.selectType('list')
+    form.selectType('header')
+    expect(form.blockItems.some(item => item.checked)).toBe(false)
+
+    form.selectBlock('line.order', true)
+    form.selectTable('order')
+    expect(form.blockItems.some(item => item.checked)).toBe(false)
+  })
+})
+
+describe('useNewPageForms', () => {
+  function formsOf (source: PageFormSource, paused = shallowRef(false)) {
+    const forms = useNewPageForms(source, { paused: () => paused.value })
+    forms.reset()
+    forms.main.selectTable('order')
+    forms.main.selectType('header')
+    return forms
+  }
+
+  it('adds a page for each new expanded page', () => {
+    const forms = formsOf(sourceOf([LINE]))
+    forms.main.selectBlock('line.order', true)
+    expect(forms.pages.value).toHaveLength(1)
+
+    forms.main.selectBlock('note.order', true)
+    const page = forms.pages.value[1]!
+
+    expect(forms.pages.value).toHaveLength(2)
+    expect(page.fixed).toBe(true)
+    expect([page.table, page.kind, page.name, page.title]).toEqual(['order', 'child', 'note', '備註'])
+  })
+
+  it('moves between the pages', () => {
+    const forms = formsOf(sourceOf())
+    forms.main.selectBlock('line.order', true)
+    expect(forms.last.value).toBe(false)
+
+    forms.next()
+    expect(forms.current.value.name).toBe('line')
+    expect(forms.last.value).toBe(true)
+
+    forms.back()
+    expect(forms.current.value).toBe(forms.main)
+  })
+
+  it('keeps the content of a page that stays checked', () => {
+    const forms = formsOf(sourceOf())
+    forms.main.selectBlock('note.order', true)
+    forms.pages.value[1]!.editTitle('附註')
+    forms.main.selectBlock('line.order', true)
+
+    expect(forms.pages.value.map(page => page.title)).toEqual(['訂單詳細', '明細', '附註'])
+
+    forms.main.selectBlock('note.order', false)
+    forms.main.selectBlock('note.order', true)
+    expect(forms.pages.value[2]!.title).toBe('備註')
+  })
+
+  it('leaves out a name that an earlier page uses', () => {
+    const forms = formsOf(sourceOf([], [column('source', 'ref', 'order')]))
+    forms.main.selectBlock('line.order', true)
+    forms.main.selectBlock('line.source', true)
+    const [, first, second] = forms.pages.value
+
+    expect(first!.name).toBe('line')
+    expect(second!.name).toBe('')
+    second!.editName('line')
+    expect(second!.nameError).toContain('已使用此檔名')
+  })
+
+  it('writes the blocks in the order of the relations', () => {
+    const forms = formsOf(sourceOf([LINE]))
+    forms.main.selectBlock('note.order', true)
+    forms.main.selectBlock('line.order', true)
+
+    expect(forms.requestOf()).toEqual({
+      kind: 'detail',
+      table: 'order',
+      name: 'index',
+      title: '訂單詳細',
+      header: { title: 'name' },
+      children: [
+        { child: 'line', ref: 'order', name: 'line', title: '明細', page: null },
+        { child: 'note', ref: 'order', name: 'note', title: '備註', page: { layout: 'list', view: { title: 'name' } } },
+      ],
+    })
+  })
+
+  it('keeps the pages while paused', () => {
+    const paused = shallowRef(false)
+    const source = reactive({ ...sourceOf(), paths: [] as string[] })
+    const forms = formsOf(source, paused)
+    forms.main.selectBlock('line.order', true)
+    paused.value = true
+    source.paths.push(LINE)
+
+    expect(forms.pages.value).toHaveLength(2)
+  })
+})

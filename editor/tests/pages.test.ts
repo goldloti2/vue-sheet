@@ -1,5 +1,5 @@
 import type { PageTools } from '../server/pages'
-import type { ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest } from '../shared/pageFiles'
+import type { ChildBlockRequest, ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest } from '../shared/pageFiles'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -49,7 +49,7 @@ async function create (overrides: Partial<ListPageRequest> = {}): Promise<string
 const DETAIL = 'vue-build/src/pages/order/[id]/index.vue'
 
 async function createDetail (overrides: Partial<DetailPageRequest> = {}): Promise<string> {
-  const { created } = await createPage(tools, { kind: 'detail', table: 'order', name: 'index', title: '訂單詳細', header: { title: 'title' }, ...overrides })
+  const { created } = await createPage(tools, { kind: 'detail', table: 'order', name: 'index', title: '訂單詳細', header: { title: 'title' }, children: [], ...overrides })
   return read(created[0]!)
 }
 
@@ -208,7 +208,7 @@ describe('detail pages', () => {
   })
 
   it('writes index.vue and other files to [id]/', async () => {
-    const { created } = await createPage(tools, { kind: 'detail', table: 'order', name: 'summary', title: '訂單摘要', header: { title: 'title' } })
+    const { created } = await createPage(tools, { kind: 'detail', table: 'order', name: 'summary', title: '訂單摘要', header: { title: 'title' }, children: [] })
 
     expect(created).toEqual(['vue-build/src/pages/order/[id]/summary.vue'])
     expect(await createDetail()).toContain('訂單詳細')
@@ -453,6 +453,83 @@ describe('expanded pages', () => {
     if (detail !== null) {
       expect(await read(DETAIL)).toBe(detail)
     }
+  })
+})
+
+describe('detail pages with child lists', () => {
+  const NOTE_SCHEMA = `export const noteSchema: TableSchema<NoteRow> = {
+  tableLabel: '備註',
+  labelColumn: 'text',
+  columns: [
+    { key: 'text', label: '內容', type: 'text' },
+    { key: 'order', label: '訂單', type: 'ref', refTable: 'order' },
+  ],
+}
+`
+  const NOTE = 'vue-build/src/pages/order/[id]/note.vue'
+  const lineBlock: ChildBlockRequest = { child: 'line', ref: 'order', name: 'line', title: '明細', page: { layout: 'list', view: { title: 'item' } } }
+  const noteBlock: ChildBlockRequest = { child: 'note', ref: 'order', name: 'note', title: '備註', page: { layout: 'card', view: { 'header.title': 'text' } } }
+
+  beforeEach(async () => {
+    await put('vue-build/src/schema/tables/line.ts', LINE_SCHEMA)
+    await put('vue-build/src/schema/tables/note.ts', NOTE_SCHEMA)
+  })
+
+  it('creates the expanded page and puts its block in the detail page', async () => {
+    await put('vue-build/src/schema/tables/order.ts', `import type { RowBase, TableSchema } from '../types'\n\nexport interface OrderRow extends RowBase {\n  title: string | null\n}\n\n${SCHEMA}`)
+    await put('vue-build/src/schema/tables/line.ts', `import type { RowBase, TableSchema } from '../types'\n\nexport interface LineRow extends RowBase {\n  item: string | null\n}\n\n${LINE_SCHEMA}`)
+    const result = await createPage(tools, { kind: 'detail', table: 'order', name: 'index', title: '訂單詳細', header: { title: 'title' }, children: [lineBlock] })
+    const detail = await read(DETAIL)
+
+    expect(result).toEqual({ created: [DETAIL, CHILD], edited: ['vue-build/src/schema/tables/order.ts'], notice: null })
+    expect(detail).toContain('  import ChildList from \'@/components/ui/page/ChildList.vue\'\n')
+    expect(detail).toContain('  import LinePage from \'./line.vue\'\n')
+    expect(detail).toContain('  >\n    <ChildList title="明細" :to="`/order/${id}/line`">\n      <LinePage />\n    </ChildList>\n  </DetailPage>')
+    expect(await read(CHILD)).toContain('    :rows="row?.$line_order ?? []"\n')
+    expect(await read('vue-build/src/schema/tables/order.ts')).toContain('  readonly $line_order: LineRow[]\n}')
+  })
+
+  it('puts the blocks in the order of the request', async () => {
+    const result = await createPage(tools, { kind: 'detail', table: 'order', name: 'index', title: '訂單詳細', header: { title: 'title' }, children: [noteBlock, lineBlock] })
+    const detail = await read(DETAIL)
+
+    expect(result.created).toEqual([DETAIL, NOTE, CHILD])
+    expect(detail.indexOf('<NotePage />')).toBeLessThan(detail.indexOf('<LinePage />'))
+    expect(await read(NOTE)).toContain('defineCardView(\'note\'')
+  })
+
+  it('uses an existing expanded page', async () => {
+    const existing = '<template>\n  <ListPage :rows="row?.$line_order ?? []" table="line" />\n</template>\n'
+    await put(CHILD, existing)
+    const result = await createPage(tools, { kind: 'detail', table: 'order', name: 'index', title: '訂單詳細', header: { title: 'title' }, children: [{ ...lineBlock, page: null }] })
+
+    expect(result.created).toEqual([DETAIL])
+    expect(await read(DETAIL)).toContain('<ChildList title="明細" :to="`/order/${id}/line`">')
+    expect(await read(CHILD)).toBe(existing)
+  })
+
+  it('puts the blocks in a detail page without a header', async () => {
+    const text = await createDetail({ header: null, children: [lineBlock] })
+
+    expect(text).not.toContain(':header')
+    expect(text).toContain('<LinePage />')
+  })
+
+  it.each<[string, ChildBlockRequest[], string, string | null]>([
+    ['a missing existing page', [{ ...lineBlock, page: null }], '找不到展開頁 line.vue。', null],
+    ['an existing page of another relation', [{ ...lineBlock, page: null }], '沒有讀取 $line_order', '<template>\n  <ListPage :rows="row?.$line_orderItem ?? []" />\n</template>\n'],
+    ['a new page over an existing file', [lineBlock], '已有檔案 line.vue。', 'existing'],
+    ['a repeated name', [lineBlock, { ...noteBlock, name: 'line' }], '檔名 line 重複。', null],
+    ['the name of the detail page', [{ ...lineBlock, name: 'summary' }], '檔名 summary 重複。', null],
+    ['a column that does not point to the table', [{ ...lineBlock, ref: 'item' }], '不是指向 order 的 ref 欄位', null],
+  ])('rejects %s and writes nothing', async (_name, children, message, existing) => {
+    if (existing !== null) {
+      await put(CHILD, existing)
+    }
+    const before = await listProjectFiles(root)
+
+    await expect(createPage(tools, { kind: 'detail', table: 'order', name: 'summary', title: '訂單摘要', header: { title: 'title' }, children })).rejects.toThrow(message)
+    expect(await listProjectFiles(root)).toEqual(before)
   })
 })
 

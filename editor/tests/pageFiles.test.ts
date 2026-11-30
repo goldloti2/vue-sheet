@@ -70,7 +70,7 @@ describe('detail page names', () => {
 
   it('puts the file in [id]/', () => {
     expect(pageFileOf('order', 'summary', 'row')).toBe('vue-build/src/pages/order/[id]/summary.vue')
-    expect(pageFolderOf({ kind: 'detail', table: 'order', name: 'index', title: '', header: null })).toBe('row')
+    expect(pageFolderOf({ kind: 'detail', table: 'order', name: 'index', title: '', header: null, children: [] })).toBe('row')
   })
 
   it('defaults to index until the table has a detail page', () => {

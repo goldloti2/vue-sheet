@@ -3,6 +3,7 @@
   import FileView from '@/components/file/FileView.vue'
   import SaveConfirmDialog from '@/components/file/SaveConfirmDialog.vue'
   import ProjectNav from '@/components/nav/ProjectNav.vue'
+  import DeletePageDialog from '@/components/overview/DeletePageDialog.vue'
   import DeleteTableDialog from '@/components/overview/DeleteTableDialog.vue'
   import NewPageDialog from '@/components/overview/NewPageDialog.vue'
   import NewTableDialog from '@/components/overview/NewTableDialog.vue'
@@ -78,6 +79,7 @@
     <NewTableDialog v-model="newTableOpen" />
     <NewPageDialog v-model="newPageOpen" :max-width="fileWidth" />
     <DeleteTableDialog />
+    <DeletePageDialog />
 
     <v-snackbar v-model="snackbar" multi-line :timeout="-1">
       {{ store.message }}

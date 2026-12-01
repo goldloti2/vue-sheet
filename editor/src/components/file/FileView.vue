@@ -1,6 +1,6 @@
 <script lang="ts" setup>
   import type { EditorState } from '@codemirror/state'
-  import { mdiOpenInApp } from '@mdi/js'
+  import { mdiDeleteOutline, mdiOpenInApp } from '@mdi/js'
   import { computed, shallowRef, watch } from 'vue'
   import ConfigForm from '@/components/config/ConfigForm.vue'
   import NavigationForm from '@/components/navigation/NavigationForm.vue'
@@ -9,11 +9,13 @@
   import OverviewForm from '@/components/overview/OverviewForm.vue'
   import SchemaForm from '@/components/schema/SchemaForm.vue'
   import SettingsPage from '@/components/settings/SettingsPage.vue'
+  import { usePageDialogs } from '@/composables/usePageDialogs'
   import { useFilesStore } from '@/stores/files'
   import { usePreviewStore } from '@/stores/preview'
   import { CONFIG_FILE } from '../../../shared/configGs'
   import { FORM_ONLY_FILES, SETTINGS_PAGE } from '../../../shared/editorPages'
   import { NAVIGATION_FILE } from '../../../shared/navigationForm'
+  import { isDeletablePage } from '../../../shared/pageFiles'
   import { previewTargetOf } from '../../../shared/preview'
   import { isMockCsvFile, MOCK_TABLES_FILE } from '../../../shared/tableFiles'
   import { REGISTRY_FILE, tableKeyOf } from '../../../shared/tableKeys'
@@ -42,6 +44,10 @@
   const preview = usePreviewStore()
   const previewable = computed(() => target.value !== null && previewTargetOf(target.value) !== null)
   const previewRunning = computed(() => preview.status?.state === 'running')
+
+  // pages/ 中的頁面可以刪除，首頁與登入頁除外
+  const { deletingPage } = usePageDialogs()
+  const deletable = computed(() => file.value !== null && isDeletablePage(file.value.path))
 
   // 表的 schema、兩個總覽、mock CSV、Config.gs 與 navigation.ts 有表單。各檔案共用同一個選擇。設定頁另外顯示
   const mode = shallowRef<ViewMode>('form')
@@ -130,6 +136,18 @@
         >
           <v-icon :icon="mdiOpenInApp" />
           <v-tooltip activator="parent" location="bottom" text="在預覽中開啟" />
+        </v-btn>
+
+        <v-btn
+          v-if="deletable"
+          aria-label="刪除頁面"
+          class="mr-2"
+          icon
+          size="small"
+          @click="deletingPage = file!.path"
+        >
+          <v-icon :icon="mdiDeleteOutline" />
+          <v-tooltip activator="parent" location="bottom" text="刪除頁面" />
         </v-btn>
 
         <v-btn

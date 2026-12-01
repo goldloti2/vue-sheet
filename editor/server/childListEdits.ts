@@ -1,5 +1,5 @@
 import type { TypeScript } from './vueBuild.ts'
-// 在詳細頁的 DetailPage 中加入子表區塊（ChildList 與其中的展開頁），以及兩者的匯入
+// 在詳細頁的 DetailPage 中加入子表區塊（ChildList 與其中的展開頁），以及兩者的匯入。刪除展開頁時移除區塊與匯入
 import type TS from 'typescript'
 import { pascalCase } from './templates.ts'
 import { importFromVueBuild } from './vueBuild.ts'
@@ -8,6 +8,7 @@ const CHILD_LIST_MODULE = '@/components/ui/page/ChildList.vue'
 
 // @vue/compiler-dom 的節點種類
 const ELEMENT = 1
+const ATTRIBUTE = 6
 const DIRECTIVE = 7
 // 元素的 tagType：<template>
 const TEMPLATE_TAG = 3
@@ -24,6 +25,7 @@ interface TemplateProp {
   name: string
   arg?: { content: string }
   exp?: { content: string }
+  value?: { content: string }
 }
 
 interface TemplateNode {
@@ -39,7 +41,8 @@ interface TemplateNode {
 export interface SfcParser {
   parse: (source: string) => {
     descriptor: {
-      template: { ast?: TemplateNode } | null
+      template: { ast?: TemplateNode, content: string } | null
+      script: { loc: SourceLocation, content: string } | null
       scriptSetup: { loc: SourceLocation, content: string } | null
     }
   }
@@ -229,4 +232,128 @@ export function addChildList (sfc: SfcParser, ts: TypeScript, text: string, bloc
   ].toSorted((a, b) => b.offset - a.offset)
   const result = edits.reduce((current, edit) => current.slice(0, edit.offset) + edit.insert + current.slice(edit.offset + edit.remove), text)
   return { ok: true, text: result }
+}
+
+/** 移除後的文字與各區塊的標題，或不能移除 */
+export type ChildListRemoval = { ok: true, text: string, titles: string[] } | { ok: false }
+
+// 節點與其父節點
+function parentsOf (node: TemplateNode, parent: TemplateNode | null, map: Map<TemplateNode, TemplateNode | null>): Map<TemplateNode, TemplateNode | null> {
+  map.set(node, parent)
+  for (const child of node.children ?? []) {
+    parentsOf(child, node, map)
+  }
+  return map
+}
+
+function attributeOf (node: TemplateNode, name: string): string | null {
+  const prop = node.props?.find(item => item.type === ATTRIBUTE && item.name === name)
+  return prop?.value?.content ?? bindingOf(node, name)
+}
+
+// 名稱在文字中出現的次數，不含較長的名稱的一部分
+function countName (text: string, name: string): number {
+  return text.match(new RegExp(String.raw`(?<![\w$-])${name.replaceAll('$', String.raw`\$`)}(?![\w$-])`, 'g'))?.length ?? 0
+}
+
+function identifierCount (ts: TypeScript, source: TS.SourceFile, name: string): number {
+  let count = 0
+  const visit = (node: TS.Node): void => {
+    if (ts.isIdentifier(node) && node.text === name) {
+      count += 1
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return count
+}
+
+// 範圍擴大為整行：前後只有空白時，包含行首的縮排與行尾的換行。blank 時，之前的空行或之後的空行一併刪除一行
+function lineRemoval (text: string, start: number, end: number, blank: boolean): TextEdit {
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1
+  const lineEnd = text.indexOf('\n', end)
+  if (lineEnd === -1 || text.slice(lineStart, start).trim() !== '' || text.slice(end, lineEnd).trim() !== '') {
+    return { offset: start, remove: end - start, insert: '' }
+  }
+  let from = lineStart
+  let to = lineEnd + 1
+  if (blank) {
+    const previous = text.lastIndexOf('\n', lineStart - 2) + 1
+    const next = text.indexOf('\n', to)
+    if (lineStart > 0 && text.slice(previous, lineStart).trim() === '') {
+      from = previous
+    } else if (next !== -1 && text.slice(to, next).trim() === '') {
+      to = next + 1
+    }
+  }
+  return { offset: from, remove: to - from, insert: '' }
+}
+
+// 重疊的刪除範圍合併為一個
+function mergeRemovals (edits: readonly TextEdit[]): TextEdit[] {
+  const merged: TextEdit[] = []
+  for (const edit of edits.toSorted((a, b) => a.offset - b.offset)) {
+    const last = merged.at(-1)
+    if (last && edit.offset <= last.offset + last.remove) {
+      last.remove = Math.max(last.remove, edit.offset + edit.remove - last.offset)
+    } else {
+      merged.push({ ...edit })
+    }
+  }
+  return merged
+}
+
+/** 移除以 specifier 匯入的元件所在的子表區塊與其匯入。不再有子表區塊時，ChildList 的匯入一併移除。元件有子表區塊以外的用法時不移除 */
+export function removeChildList (sfc: SfcParser, ts: TypeScript, text: string, specifier: string): ChildListRemoval {
+  const { descriptor } = sfc.parse(text)
+  const script = descriptor.scriptSetup
+  const ast = descriptor.template?.ast
+  if (!script || !ast || descriptor.script) {
+    return { ok: false }
+  }
+  const source = ts.createSourceFile('page.ts', script.content, ts.ScriptTarget.Latest, true)
+  const imports = source.statements.filter((statement): statement is TS.ImportDeclaration => ts.isImportDeclaration(statement)
+    && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === specifier)
+  const declaration = imports[0]
+  const component = declaration?.importClause?.name?.text
+  const childList = childListImport(ts, source)
+  if (imports.length !== 1 || component === undefined || declaration!.importClause!.namedBindings || childList === null) {
+    return { ok: false }
+  }
+
+  // 元件的每一個用法皆為某個子表區塊唯一的子元素，且模板與 script 中沒有其他用法
+  const parents = parentsOf(ast, null, new Map())
+  const usages = elementsOf(ast, component)
+  const blocks = usages.map(usage => parents.get(usage) ?? null)
+  const isBlock = (block: TemplateNode | null, usage: TemplateNode) => block !== null && block.type === ELEMENT && block.tag === childList
+    && (block.children ?? []).filter(child => child.type === ELEMENT).length === 1 && block.children!.includes(usage)
+  const tagCount = usages.reduce((sum, usage) => sum + (usage.isSelfClosing ? 1 : 2), 0)
+  if (usages.length === 0 || usages.some((usage, index) => !isBlock(blocks[index]!, usage))
+    || countName(descriptor.template!.content, component) !== tagCount
+    || identifierCount(ts, source, component) !== 1) {
+    return { ok: false }
+  }
+
+  // slot 的 <template> 只有要移除的區塊時，整個 <template> 一併移除
+  const removed = new Set(blocks)
+  const targets = new Set(blocks.map(block => {
+    const parent = parents.get(block!) ?? null
+    const onlyBlocks = parent !== null && parent.type === ELEMENT && parent.tagType === TEMPLATE_TAG
+      && (parent.children ?? []).every(child => removed.has(child))
+    return onlyBlocks ? parent : block!
+  }))
+  const contentStart = script.loc.start.offset
+  const removals = [
+    ...[...targets].map(target => lineRemoval(text, target.loc.start.offset, target.loc.end.offset, true)),
+    lineRemoval(text, contentStart + declaration!.getStart(source), contentStart + declaration!.end, false),
+  ]
+  // 移除後不再有子表區塊時，ChildList 的匯入一併移除
+  const remaining = elementsOf(ast, childList).length - blocks.length
+  const childListDeclaration = source.statements.find(statement => ts.isImportDeclaration(statement)
+    && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === CHILD_LIST_MODULE)
+  if (remaining === 0 && childListDeclaration && identifierCount(ts, source, childList) === 1) {
+    removals.push(lineRemoval(text, contentStart + childListDeclaration.getStart(source), contentStart + childListDeclaration.end, false))
+  }
+  const result = mergeRemovals(removals).reduceRight((current, edit) => current.slice(0, edit.offset) + current.slice(edit.offset + edit.remove), text)
+  return { ok: true, text: result, titles: blocks.map(block => attributeOf(block!, 'title') ?? '') }
 }

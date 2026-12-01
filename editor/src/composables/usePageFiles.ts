@@ -1,13 +1,14 @@
-import type { NewPageRequest, NewPageResult } from '../../shared/pageFiles'
-import { createPage } from '@/api'
+import type { NewPageRequest, NewPageResult, PageDeletion } from '../../shared/pageFiles'
+import { createPage, deletePage } from '@/api'
 import { useCleanCheck } from '@/composables/useCleanCheck'
 import { useFilesStore } from '@/stores/files'
 import { usePreviewStore } from '@/stores/preview'
+import { NAVIGATION_FILE } from '../../shared/navigationForm'
 import { detailPageFileOf } from '../../shared/pageFiles'
 import { schemaFileOf } from '../../shared/tableFiles'
 import { actionsFileOf } from '../../shared/tableKeys'
 
-// 新增頁面立即寫入。讀取或修改的 schema 檔、動作檔或詳細頁有未儲存的修改時不執行。建立後依設定在預覽中開啟
+// 新增與刪除頁面立即寫入。讀取或修改的檔案有未儲存的修改時不執行。建立後依設定在預覽中開啟
 export function usePageFiles () {
   const files = useFilesStore()
   const preview = usePreviewStore()
@@ -39,5 +40,19 @@ export function usePageFiles () {
     return true
   }
 
-  return { create }
+  /** 刪除頁面，並修改小視窗列出的子表區塊與導覽項目。成功時回傳 true */
+  async function remove (deletion: PageDeletion): Promise<boolean> {
+    if (!checkClean([deletion.path, ...deletion.childLists.map(item => item.file), NAVIGATION_FILE], '刪除頁面')) {
+      return false
+    }
+    try {
+      await deletePage(deletion.path)
+    } catch (error) {
+      files.message = (error as Error).message
+      return false
+    }
+    return true
+  }
+
+  return { create, remove }
 }

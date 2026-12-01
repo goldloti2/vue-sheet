@@ -29,6 +29,7 @@ import { hashText, readProjectFile, writeProjectFile } from './files.ts'
 import { createLanguageClient, type LanguageClient } from './languageClient.ts'
 import { applyMockTablesEdits, parseMockTables, readMockCsvPaths } from './mockTables.ts'
 import { applyNavigationEdits, parseNavigation } from './navigationForm.ts'
+import { deletePage, planPageDeletion } from './pageDeletion.ts'
 import { createPage } from './pages.ts'
 import { createPreview } from './preview.ts'
 import { absolutePath, isProjectFile, listProjectFiles, PROJECT_DIRS, ScopeError } from './projectFiles.ts'
@@ -238,6 +239,14 @@ export function editorService ({ root }: ServiceOptions): Plugin {
         'POST /page/create': async req => {
           const body = await json<NewPageRequest>(req)
           return [200, await createPage({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format }, body)]
+        },
+        'POST /page/deletion': async req => {
+          const body = await json<{ path: string }>(req)
+          return [200, await planPageDeletion({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format }, body.path)]
+        },
+        'POST /page/delete': async req => {
+          const body = await json<{ path: string }>(req)
+          return [200, await deletePage({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format }, body.path)]
         },
         'POST /mock-tables/parse': async req => [200, parseMockTables(await loadTypeScript(vueBuildRoot), (await json<{ text: string }>(req)).text)],
         'POST /mock-tables/edit': async req => {

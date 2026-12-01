@@ -3,7 +3,7 @@ import type { TypeScript } from '../server/vueBuild'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { addChildList, loadSfcParser } from '../server/childListEdits'
+import { addChildList, loadSfcParser, removeChildList } from '../server/childListEdits'
 import { loadTypeScript } from '../server/vueBuild'
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
@@ -148,5 +148,93 @@ describe('addChildList', () => {
     const result = addChildList(sfc, ts, '<template>\n  <DetailPage :id="id" table="order" />\n</template>\n', BLOCK)
 
     expect(!result.ok && result.reason).toContain('<script setup>')
+  })
+})
+
+describe('removeChildList', () => {
+  const page = (imports: string, template: string) => [
+    '<script lang="ts" setup>',
+    '  import ChildList from \'@/components/ui/page/ChildList.vue\'',
+    '  import DetailPage from \'@/components/ui/page/DetailPage.vue\'',
+    imports,
+    '</script>',
+    '',
+    '<template>',
+    '  <DetailPage :id="id" table="order">',
+    template,
+    '  </DetailPage>',
+    '</template>',
+    '',
+  ].join('\n')
+
+  const LINE = '    <ChildList title="明細" :to="`/order/${id}/line`">\n      <LinePage />\n    </ChildList>'
+  const NOTE = '    <ChildList hide-empty :title="noteTitle">\n      <NotePage />\n    </ChildList>'
+
+  it('removes the only block, its import, the ChildList import and the blank line before it', () => {
+    const text = page('  import LinePage from \'./line.vue\'', `    <p>本文</p>\n\n${LINE}`)
+    const result = removeChildList(sfc, ts, text, './line.vue')
+
+    expect(result).toEqual({
+      ok: true,
+      titles: ['明細'],
+      text: [
+        '<script lang="ts" setup>',
+        '  import DetailPage from \'@/components/ui/page/DetailPage.vue\'',
+        '</script>',
+        '',
+        '<template>',
+        '  <DetailPage :id="id" table="order">',
+        '    <p>本文</p>',
+        '  </DetailPage>',
+        '</template>',
+        '',
+      ].join('\n'),
+    })
+  })
+
+  it('keeps the ChildList import while other blocks remain', () => {
+    const text = page('  import LinePage from \'./line.vue\'\n  import NotePage from \'./note.vue\'', `${LINE}\n\n${NOTE}`)
+    const result = removeChildList(sfc, ts, text, './note.vue')
+
+    expect(result.ok && result.titles).toEqual(['noteTitle'])
+    expect(result.ok && result.text).toBe(page('  import LinePage from \'./line.vue\'', LINE))
+  })
+
+  it('removes the blank line after a first block', () => {
+    const text = page('  import LinePage from \'./line.vue\'\n  import NotePage from \'./note.vue\'', `${LINE}\n\n${NOTE}`)
+    const result = removeChildList(sfc, ts, text, './line.vue')
+
+    expect(result.ok && result.text).toBe(page('  import NotePage from \'./note.vue\'', NOTE))
+  })
+
+  it('removes a slot template that only holds the block', () => {
+    const text = page('  import LinePage from \'./line.vue\'', `    <template #default="{ row: order }">\n  ${LINE.replaceAll('\n', '\n  ')}\n    </template>`)
+    const result = removeChildList(sfc, ts, text, './line.vue')
+
+    expect(result.ok && result.text).toBe([
+      '<script lang="ts" setup>',
+      '  import DetailPage from \'@/components/ui/page/DetailPage.vue\'',
+      '</script>',
+      '',
+      '<template>',
+      '  <DetailPage :id="id" table="order">',
+      '  </DetailPage>',
+      '</template>',
+      '',
+    ].join('\n'))
+  })
+
+  it.each([
+    ['used outside a ChildList', `${LINE}\n    <LinePage />`],
+    ['not the only child of the ChildList', '    <ChildList title="明細">\n      <LinePage />\n      <p />\n    </ChildList>'],
+    ['used in an expression', `${LINE}\n    <component :is="LinePage" />`],
+  ])('refuses a page %s', (_name, template) => {
+    expect(removeChildList(sfc, ts, page('  import LinePage from \'./line.vue\'', template), './line.vue')).toEqual({ ok: false })
+  })
+
+  it('refuses a page used in the script', () => {
+    const text = page('  import LinePage from \'./line.vue\'\n  const pages = [LinePage]', LINE)
+
+    expect(removeChildList(sfc, ts, text, './line.vue')).toEqual({ ok: false })
   })
 })

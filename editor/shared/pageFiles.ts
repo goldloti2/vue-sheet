@@ -74,6 +74,29 @@ export interface ChildPageRequest extends PageRequestBase {
 
 export type NewPageRequest = ListPageRequest | DetailPageRequest | ChildPageRequest
 
+/** 刪除頁面時一併修改與須自行修改的檔案 */
+export interface PageDeletion {
+  path: string
+  /** 移除子表區塊的檔案，以及各區塊的標題 */
+  childLists: { file: string, titles: string[] }[]
+  /** 匯入此頁、不修改的檔案 */
+  importers: string[]
+}
+
+export interface DeletePageResult {
+  deleted: string
+  /** 修改的既有檔案 */
+  edited: string[]
+}
+
+// 框架的頁面，不能刪除
+const FRAMEWORK_PAGES = new Set([`${PAGES_DIR}index.vue`, `${PAGES_DIR}login.vue`])
+
+/** 可以由編輯器刪除的頁面：pages/ 中的 .vue，首頁與登入頁除外 */
+export function isDeletablePage (path: string): boolean {
+  return path.startsWith(PAGES_DIR) && path.endsWith('.vue') && !FRAMEWORK_PAGES.has(path)
+}
+
 export interface NewPageResult {
   /** 新建的檔案 */
   created: string[]

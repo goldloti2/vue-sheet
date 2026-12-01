@@ -18,7 +18,7 @@
 
 | 位置 | 職責 |
 | --- | --- |
-| `server/` | 服務：檔案的範圍與讀寫、監看、language service、檢查、預覽的子程序、新增與刪除表、新增頁面、`Config.gs` 與 `config/app.ts` 的解析與修改 |
+| `server/` | 服務：檔案的範圍與讀寫、監看、language service、檢查、預覽的子程序、新增與刪除表、新增與刪除頁面、`Config.gs` 與 `config/app.ts` 的解析與修改 |
 | `server/schema/` | schema 檔的解析與文字修改、`types.ts` 的讀取、`schemas` 的登記、key 的改名 |
 | `shared/` | 服務與介面共用的資料形狀與純函數，例如 CSV 的解析、導覽的分組、欄位的修改的比較 |
 | `src/` | 介面：Vue 元件、Pinia 的 store、composables |
@@ -148,6 +148,15 @@
   - 展開頁沒有 `new` 時，刪除 `fab`、新增的子列的預設值，以及 `useRecordPage` 的 `id`。
   - 頁面沒有使用任何動作時，刪除 `useActions`。
 - 新增頁面立即寫入，不經過介面的未儲存修改。
+
+## 刪除頁面
+
+- 小視窗開啟時，服務算出要修改的檔案，刪除時重新計算一次：
+  1. 讀取專案中 `vue-build/src/` 的 `.vue` 與 `.ts`。`.vue` 以 `vue/compiler-sfc` 取出 `<script>` 與 `<script setup>`，再以 TypeScript 的 parser 找出匯入的路徑，對應到檔案。
+  2. 匯入此頁的 `.vue` 中，以 `vue/compiler-sfc` 找出此頁的元件的每一個用法。皆為 `ChildList` 中唯一的元素，且模板與 `<script setup>` 中沒有其他用法時，算出移除區塊與匯入後的內容。其他匯入此頁的檔案只列出。
+  3. 以刪除表時的方法，算出刪除連到此頁的項目後的 `navigation.ts`。
+- 依序寫入移除子表區塊的檔案與 `navigation.ts`，再刪除此頁與變空的資料夾。檔案在讀取後已在別處修改時，不寫入，回傳原因。
+- 刪除頁面立即寫入，不經過介面的未儲存修改。
 
 ---
 

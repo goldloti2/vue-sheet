@@ -118,7 +118,7 @@ export async function createTable (tools: ProjectTools, request: NewTableRequest
 }
 
 // 刪除檔案後，由內而外刪除 pages/ 中變空的資料夾
-async function removeEmptyFolders (root: string, files: readonly string[]): Promise<void> {
+export async function removeEmptyFolders (root: string, files: readonly string[]): Promise<void> {
   const folders = new Set<string>()
   for (const file of files.filter(candidate => candidate.startsWith(PAGES_DIR))) {
     for (let folder = path.posix.dirname(file); folder.length > PAGES_DIR.length - 1; folder = path.posix.dirname(folder)) {

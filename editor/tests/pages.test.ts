@@ -1,5 +1,6 @@
 import type { PageTools } from '../server/pages'
-import type { ChildBlockRequest, ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest } from '../shared/pageFiles'
+import type { ChartGroupSpec, ChartSpec, ChartValueSpec } from '../shared/chartPages'
+import type { ChartPageRequest, ChildBlockRequest, ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest } from '../shared/pageFiles'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -533,6 +534,96 @@ describe('detail pages with child lists', () => {
   })
 })
 
+describe('chart pages', () => {
+  const CHART = 'vue-build/src/pages/order/chart.vue'
+
+  const group = (key: string, patch: Partial<ChartGroupSpec> = {}): ChartGroupSpec =>
+    ({ key, unit: null, bins: null, order: { by: 'group', direction: 'asc' }, limit: null, excludeBlank: false, separator: null, ...patch })
+  const value = (patch: Partial<ChartValueSpec> = {}): ChartValueSpec =>
+    ({ stat: 'count', key: null, label: '', percent: false, separator: null, type: null, axis: 'left', sign: false, suffix: '', textColor: null, ...patch })
+  const chart = (patch: Partial<ChartSpec> = {}): ChartSpec =>
+    ({ type: 'bar', group: group('status'), series: null, x: null, y: null, r: null, values: [value()], stacked: false, horizontal: false, colors: [], ...patch })
+
+  async function createChart (overrides: Partial<ChartPageRequest> = {}): Promise<string> {
+    const { created } = await createPage(tools, { kind: 'chart', table: 'order', name: 'chart', reference: false, title: '訂單圖表', chart: chart(), ...overrides })
+    return read(created[0]!)
+  }
+
+  beforeEach(async () => {
+    await put('vue-build/src/schema/tables/order.ts', `export const orderSchema: TableSchema<OrderRow> = {
+  tableLabel: '訂單',
+  columns: [
+    { key: 'status', label: '狀態', type: 'select', options: ['新', '完成'] },
+    { key: 'date', label: '日期', type: 'date' },
+    { key: 'total', label: '總額', type: 'number' },
+    { key: 'time', label: '時間', type: 'duration' },
+  ],
+}
+`)
+  })
+
+  it('copies the chart template', async () => {
+    const text = await createChart()
+
+    expect(text.startsWith('<route lang="json5">\n{ meta: { title: \'訂單圖表\' } }')).toBe(true)
+    expect(text).toContain('defineChart(\'order\', {\n    type: \'bar\',\n    group: { key: \'status\' },\n    values: [{ stat: \'count\' }],\n  })')
+    expect(text).toContain('  // 可填的項目依 type 而定')
+    expect(text).toContain('ignoreFilter: chart.filterKeys')
+    expect(text).not.toContain('__table__')
+    expect(text).not.toContain('各狀態')
+  })
+
+  it('writes the items that differ from the defaults', async () => {
+    const text = await createChart({
+      chart: chart({
+        group: group('total', { bins: 3, order: { by: 'value', direction: 'desc' }, limit: 5, excludeBlank: true, separator: false }),
+        series: group('date', { unit: 'month', order: { by: 'group', direction: 'desc' } }),
+        values: [value({ label: '筆數', percent: true }), value({ stat: 'sum', key: 'total', type: 'line', axis: 'right', separator: true }), value({ type: 'bar' })],
+        stacked: true,
+        horizontal: true,
+        colors: [{ name: '(總額)', color: 'red' }, { name: 'chartBlank', color: 'grey' }],
+      }),
+    })
+
+    expect(text).toContain('    group: { key: \'total\', bins: 3, order: { by: \'value\', direction: \'desc\' }, limit: 5, excludeBlank: true, separator: false },\n')
+    expect(text).toContain('    series: { key: \'date\', unit: \'month\', order: { direction: \'desc\' } },\n')
+    expect(text).toContain('    values: [{ stat: \'count\', label: \'筆數\', percent: true }, { stat: \'sum\', key: \'total\', separator: true, type: \'line\', axis: \'right\' }, { stat: \'count\' }],\n')
+    expect(text).toContain('    stacked: true,\n    horizontal: true,\n')
+    expect(text).toContain('    colors: { \'(總額)\': \'red\', chartBlank: \'grey\' },\n')
+  })
+
+  it('writes the format of a stat chart', async () => {
+    const text = await createChart({ chart: chart({ type: 'stat', group: null, values: [value({ sign: true, suffix: '件', textColor: 'green' })] }) })
+
+    expect(text).toContain('    type: \'stat\',\n    values: [{ stat: \'count\', sign: true, suffix: \'件\', textColor: \'green\' }],\n  })')
+  })
+
+  it('writes the coordinates of a bubble chart', async () => {
+    const text = await createChart({ chart: chart({ type: 'bubble', group: null, values: [], x: 'date', y: 'total', r: 'total', series: group('status') }) })
+
+    expect(text).toContain('    type: \'bubble\',\n    series: { key: \'status\' },\n    x: \'date\',\n    y: \'total\',\n    r: \'total\',\n  })')
+  })
+
+  it('writes a referenced chart without a route', async () => {
+    const { created } = await createPage(tools, { kind: 'chart', table: 'order', name: 'OrderChart', reference: true, title: '', chart: chart() })
+
+    expect(created).toEqual(['vue-build/src/pages/order/_ref/OrderChart.vue'])
+    expect(await read(created[0]!)).not.toContain('<route')
+  })
+
+  it('creates a chart of a table without actions', async () => {
+    await put('vue-build/src/composables/actions/index.ts', 'export const tableActions = {}\n')
+
+    expect(await createChart()).toContain('<ChartPage')
+  })
+
+  it('rejects a chart that cannot be drawn', async () => {
+    await expect(createChart({ chart: chart({ group: null }) })).rejects.toThrow('請選擇分組的欄位。')
+    await expect(createChart({ chart: chart({ group: group('date') }) })).rejects.toThrow('請選擇分組的單位。')
+    expect(await listProjectFiles(root)).not.toContain(CHART)
+  })
+})
+
 describe('invalid requests', () => {
   it.each<[string, Partial<ListPageRequest>]>([
     ['a bad file name', { name: '../x' }],
@@ -556,7 +647,7 @@ describe('invalid requests', () => {
   })
 
   it('rejects a missing kind', async () => {
-    await expect(createPage(tools, { kind: 'chart' } as unknown as NewPageRequest)).rejects.toThrow('chart')
+    await expect(createPage(tools, { kind: 'gauge' } as unknown as NewPageRequest)).rejects.toThrow('gauge')
   })
 
   it('fails when the template has changed', () => {

@@ -2,16 +2,17 @@ import type { TableSummary } from '../shared/api'
 import type { PageFormSource } from '../src/composables/usePageForm'
 import { describe, expect, it } from 'vitest'
 import { reactive, shallowRef } from 'vue'
+import { defaultChart } from '../shared/chartPages'
 import { detailPageFileOf, pageFileOf } from '../shared/pageFiles'
 import { useNewPageForms } from '../src/composables/useNewPageForms'
 import { usePageForm } from '../src/composables/usePageForm'
 
 function summaryOf (label: string, columns: TableSummary['columns']): TableSummary {
-  return { label, variable: `${label}Schema`, virtual: false, idColumn: null, labelColumn: 'name', columns }
+  return { label, variable: `${label}Schema`, virtual: false, idColumn: null, labelColumn: 'name', searchable: null, columns }
 }
 
 function column (key: string, type: string, refTable: string | null = null): TableSummary['columns'][number] {
-  return { key, label: null, type, virtual: false, header: null, refTable }
+  return { key, label: null, type, virtual: false, header: null, refTable, options: null }
 }
 
 // 明細與備註指向訂單。extra 為明細的其他欄位
@@ -28,6 +29,69 @@ function sourceOf (paths: string[] = [], extra: TableSummary['columns'] = []): P
 }
 
 const LINE = pageFileOf('order', 'line', 'row')
+
+describe('chart pages', () => {
+  function chartForm (paths: string[] = []) {
+    const source = sourceOf(paths, [column('qty', 'number')])
+    const form = reactive(usePageForm(source))
+    form.selectTable('line')
+    form.selectType('chart')
+    return { form, summary: source.tables.line! }
+  }
+
+  it('starts with the default chart of the table', () => {
+    const { form, summary } = chartForm()
+
+    expect(form.kind).toBe('chart')
+    expect(form.name).toBe('chart')
+    expect(form.title).toBe('明細')
+    expect(form.showSketch).toBe(false)
+    expect(form.valid).toBe(true)
+    expect(form.requestOf()).toEqual({ table: 'line', name: 'chart', kind: 'chart', reference: false, title: '明細', chart: defaultChart(summary) })
+  })
+
+  it('names a referenced chart after the table', () => {
+    const { form } = chartForm([pageFileOf('line', 'chart', 'table')])
+    expect(form.name).toBe('')
+
+    form.selectReference(true)
+    expect(form.name).toBe('LineChart')
+    expect(form.requestOf()).toMatchObject({ kind: 'chart', reference: true, title: '' })
+  })
+
+  it('goes back to the list with the default view', () => {
+    const { form } = chartForm()
+    form.selectType('list')
+
+    expect(form.name).toBe('index')
+    expect(form.view).toEqual({ title: 'name' })
+  })
+
+  it('cannot be an expanded page', () => {
+    const form = reactive(usePageForm(sourceOf()))
+    form.selectTable('order')
+    form.selectExpanded(true)
+
+    expect(form.types.find(item => item.value === 'chart')?.props.disabled).toBe(true)
+  })
+
+  it('is not valid without a column that can group', () => {
+    const form = reactive(usePageForm(sourceOf()))
+    form.selectTable('order')
+    form.selectType('chart')
+
+    expect(form.chart?.group).toBeNull()
+    expect(form.valid).toBe(false)
+  })
+
+  it('goes back to the default chart when the table changes', () => {
+    const { form, summary } = chartForm()
+    form.editChart({ ...form.chart!, type: 'line' })
+    form.selectTable('line')
+
+    expect(form.chart).toEqual(defaultChart(summary))
+  })
+})
 
 describe('usePageForm', () => {
   it('starts with the defaults of the table', () => {

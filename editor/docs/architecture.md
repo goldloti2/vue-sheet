@@ -41,6 +41,7 @@
 - 編輯器讀取的框架檔案：
   - `vue-build/src/schema/types.ts`：以 TypeScript 的 parser 讀取，不執行。取得欄位型別、各型別的設定與 `FormatRule` 的設定，以及欄位、`TableSchema`、`VirtualTableSchema` 與 `VirtualRule` 的各項設定的說明。
   - `vue-build/src/plugins/colors.ts`：以 Node 執行，取得共用色名於淺色與深色主題的色值。
+  - `vue-build/src/components/ui/chart/chartConfig.ts`：以 TypeScript 的 parser 讀取 `CHART_PALETTE`，取得圖表的色盤。
   - `vue-build/template/table/`：新增表時複製的範本。虛擬表的範本位於其中的 `virtual/`。
   - `vue-build/template/pages/`：新增頁面時複製的範本。
 - 型別的小視窗與條件式格式的設定，依 `types.ts` 的內容產生。框架新增設定時，表單自動多出該項（見 [forms.md](forms.md) 的「設定的輸入方式」）。
@@ -135,6 +136,12 @@
   4. 刪除子表沒有的動作。
   5. 父表的 Row 介面沒有子列的 getter 時，加入 getter 的宣告與子表 Row 的型別匯入。
   6. 須加入子表區塊時，以 vue-build 的 `vue/compiler-sfc` 讀取父表的詳細頁，找出 `DetailPage` 與 default slot 的位置。`<script setup>` 的名稱以 TypeScript 的 parser 讀取。
+- 新增圖表頁時，服務複製 `chart.vue`：
+  1. 刪除開頭「複製到」的註解。
+  2. 取代 `__table__` 與 `<route>` 中的標題。引用畫面另刪除整段 `<route>`，寫入 `_ref/`。
+  3. 刪除註解中說明範本的圖表的文字。
+  4. 以小視窗的設定取代 `defineChart` 的第二個參數。只寫入與預設不同的項目。
+  - 小視窗與服務以同一份規則檢查圖表的設定（`shared/chartPages.ts`）。
 - 先算出全部的內容，再寫入。
   - 新增展開頁時，依序寫入展開頁、父表的 schema 與詳細頁。父表的 schema 或詳細頁無法修改時，回傳原因，展開頁照常建立。
   - 新增詳細頁時，依序寫入新的展開頁、詳細頁與這張表的 schema。schema 無法修改時，回傳原因，頁面照常建立。

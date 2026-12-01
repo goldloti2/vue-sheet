@@ -21,6 +21,7 @@ import { isMockCsvFile, MOCK_TABLES_FILE } from '../shared/tableFiles.ts'
 import { REGISTRY_FILE, tableKeyOf } from '../shared/tableKeys.ts'
 import { type CodeRequest, type CompletionRequest, hasTypeScriptService } from '../shared/typescript.ts'
 import { applyAppConfigEdits, parseAppConfig } from './appConfig.ts'
+import { CHART_CONFIG_FILE, readChartPalette } from './chartPalette.ts'
 import { type Checks, createChecks } from './checks.ts'
 import { loadSfcParser } from './childListEdits.ts'
 import { applyConfigEdits, parseConfig, readConfigTables } from './configGs.ts'
@@ -66,14 +67,15 @@ function sendJson (res: ServerResponse, status: number, body: unknown): void {
 const TYPES_FILE = 'vue-build/src/schema/types.ts'
 const COLORS_FILE = 'vue-build/src/plugins/colors.ts'
 
-// 共用色名的色值。以 Node 直接執行框架的檔案，與 vue-build 使用同一份定義
-async function readColors (root: string): Promise<SchemaTypes['colors']> {
+// 共用色名的色值。以 Node 直接執行框架的檔案，與 vue-build 使用同一份定義。圖表的色盤以解析讀取
+async function readColors (root: string, ts: Awaited<ReturnType<typeof loadTypeScript>>): Promise<SchemaTypes['colors']> {
   const module = await import(pathToFileURL(path.join(root, COLORS_FILE)).href) as { lightColors: Record<string, string>, darkColors: Record<string, string> }
-  return { light: module.lightColors, dark: module.darkColors }
+  const chart = readChartPalette(ts, await readFile(path.join(root, CHART_CONFIG_FILE), 'utf8'))
+  return { light: module.lightColors, dark: module.darkColors, chart }
 }
 
 async function readTypes (root: string, ts: Awaited<ReturnType<typeof loadTypeScript>>) {
-  return readSchemaTypes(ts, await readFile(path.join(root, TYPES_FILE), 'utf8'), await readColors(root))
+  return readSchemaTypes(ts, await readFile(path.join(root, TYPES_FILE), 'utf8'), await readColors(root, ts))
 }
 
 async function readProjectIndex (root: string): Promise<ProjectIndex> {

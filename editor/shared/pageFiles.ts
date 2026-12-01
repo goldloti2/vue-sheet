@@ -1,8 +1,9 @@
 // 由範本新增頁面：頁面的路徑、輸入的檢查，以及各版面與標頭的位置
 import type { TableColumn, TableSummary } from './api.ts'
+import type { ChartSpec } from './chartPages.ts'
 import { PAGES_DIR } from './tableFiles.ts'
 
-export type PageKind = 'list' | 'detail' | 'child'
+export type PageKind = 'list' | 'detail' | 'child' | 'chart'
 
 export type ListLayout = 'list' | 'profile' | 'gallery' | 'card'
 
@@ -72,7 +73,15 @@ export interface ChildPageRequest extends PageRequestBase {
   insert: boolean
 }
 
-export type NewPageRequest = ListPageRequest | DetailPageRequest | ChildPageRequest
+/** 圖表頁 */
+export interface ChartPageRequest extends PageRequestBase {
+  kind: 'chart'
+  /** 引用畫面：寫入 _ref/，沒有網址 */
+  reference: boolean
+  chart: ChartSpec
+}
+
+export type NewPageRequest = ListPageRequest | DetailPageRequest | ChildPageRequest | ChartPageRequest
 
 /** 刪除頁面時一併修改與須自行修改的檔案 */
 export interface PageDeletion {
@@ -146,7 +155,7 @@ export const VIEW_LAYOUTS: Readonly<Record<ViewLayout, { title: string, position
 const FOLDER_PATHS: Readonly<Record<PageFolder, string>> = { table: '', reference: '_ref/', row: '[id]/' }
 
 export function pageFolderOf (request: NewPageRequest): PageFolder {
-  if (request.kind !== 'list') {
+  if (request.kind !== 'list' && request.kind !== 'chart') {
     return 'row'
   }
   return request.reference ? 'reference' : 'table'
@@ -173,9 +182,11 @@ export function pageNameError (table: string, name: string, folder: PageFolder, 
   return folder === 'table' && paths.some(path => path.startsWith(`${PAGES_DIR}${table}/${name}/`)) ? `已有資料夾 ${name}。` : null
 }
 
-/** 檔名的預設值：頁面為 index，引用畫面為表名加 List。已有此檔時為空白 */
-export function defaultPageName (table: string, folder: PageFolder, paths: readonly string[]): string {
-  const name = folder === 'reference' ? `${table.charAt(0).toUpperCase()}${table.slice(1)}List` : 'index'
+/** 檔名的預設值：列表為 index，圖表為 chart。引用畫面為表名加 List 或 Chart。已有此檔時為空白 */
+export function defaultPageName (table: string, folder: PageFolder, paths: readonly string[], chart = false): string {
+  const name = folder === 'reference'
+    ? `${table.charAt(0).toUpperCase()}${table.slice(1)}${chart ? 'Chart' : 'List'}`
+    : (chart ? 'chart' : 'index')
   return paths.includes(pageFileOf(table, name, folder)) ? '' : name
 }
 
@@ -204,7 +215,7 @@ export function childRelationsOf (table: string, tables: Readonly<Record<string,
   })
 }
 
-/** 標題的預設值：列表與展開頁為表名，詳細頁為表名加「詳細」。展開頁的表名為子表的表名 */
+/** 標題的預設值：列表、展開頁與圖表為表名，詳細頁為表名加「詳細」。展開頁的表名為子表的表名 */
 export function defaultPageTitle (kind: PageKind, label: string): string {
   return kind === 'detail' ? `${label}詳細` : label
 }

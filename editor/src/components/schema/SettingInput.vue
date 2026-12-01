@@ -2,6 +2,7 @@
   import type { SchemaPath, SchemaValue, SettingOption } from '../../../shared/schema'
   import type { PreviewTiming } from '@/composables/useSchemaForm'
   import { computed, inject } from 'vue'
+  import { useColorValue } from '@/composables/useColorValue'
   import { SCHEMA_FORM_KEY } from '@/composables/useSchemaForm'
   import { literalText, stringValue } from '../../../shared/schema'
   import { type ColumnOption, sourceOf } from '../../../shared/schemaForm'
@@ -33,6 +34,7 @@
   }>()
 
   const form = inject(SCHEMA_FORM_KEY)!
+  const colorOf = useColorValue(() => form.types.value)
   const NONE = '（不設定）'
 
   // 值的寫法與輸入方式不符時，改以程式碼輸入
@@ -118,6 +120,7 @@
 
   <ColorSwatches
     v-else-if="isColor"
+    :color-of="colorOf"
     :disabled="disabled"
     :names="choices.map(choice => choice.value)"
     :selected="stringValue(value)"

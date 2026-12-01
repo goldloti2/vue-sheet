@@ -1,13 +1,15 @@
 // 由範本新增頁面，立即寫入
 import type { TableSummary } from '../shared/api.ts'
-import type { ChildBlockRequest, ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest, NewPageResult, ViewLayout, ViewSelection } from '../shared/pageFiles.ts'
+import type { ChartPageRequest, ChildBlockRequest, ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest, NewPageResult, ViewLayout, ViewSelection } from '../shared/pageFiles.ts'
 import type { SfcParser } from './childListEdits.ts'
 import type { ProjectTools } from './templates.ts'
 import type { TypeScript } from './vueBuild.ts'
+import { chartError } from '../shared/chartPages.ts'
 import { childPageNameError, detailPageFileOf, LIST_LAYOUTS, pageFileOf, pageFolderOf, pageNameError, VIEW_LAYOUTS, viewError } from '../shared/pageFiles.ts'
 import { literalText, propertyKeyText } from '../shared/schema.ts'
 import { schemaFileOf } from '../shared/tableFiles.ts'
 import { ACTIONS_REGISTRY_FILE, actionsFileOf, actionsNameOf } from '../shared/tableKeys.ts'
+import { chartObjectText } from './chartPages.ts'
 import { addChildList } from './childListEdits.ts'
 import { readProjectFile, writeProjectFile } from './files.ts'
 import { listProjectFiles } from './projectFiles.ts'
@@ -119,15 +121,27 @@ function titleText (text: string, title: string): string {
   return replaceOnce(text, /(\{ meta: \{ title: )'[^']*'/, (_all, before) => before + literalText(title))
 }
 
+// 引用畫面沒有網址，刪除整段 <route>。其他頁面寫入標題
+function routeText (text: string, reference: boolean, title: string): string {
+  return reference ? replaceOnce(text, /^<route[^>]*>[\s\S]*?<\/route>\n+/m, () => '') : titleText(text, title)
+}
+
 function listPageText (template: string, request: ListPageRequest, has: HasAction): string {
   const { table, layout, view, title, reference } = request
   let text = fromTemplate(template, table)
   const viewText = layout === 'card' ? cardViewText(text, view, has) : listViewText(layout, view)
-  // 引用畫面沒有網址，刪除整段 <route>
-  text = reference ? replaceOnce(text, /^<route[^>]*>[\s\S]*?<\/route>\n+/m, () => '') : titleText(text, title)
+  text = routeText(text, reference, title)
   text = replaceOnce(text, /(define(?:Card)?View\('\w+', )\{[\s\S]*?\n {2}\}\)/, (_all, before) => `${before}${viewText})`)
   text = replaceOnce(text, /^( +item=)"\w+"$/m, (_all, before) => `${before}"${layout}"`)
   return adjustActions(text, layout, table, has)
+}
+
+// 圖表頁：以小視窗的設定取代範本的圖表。範本中說明範例的文字刪除
+function chartPageText (template: string, request: ChartPageRequest): string {
+  const { table, title, reference, chart } = request
+  let text = routeText(fromTemplate(template, table), reference, title)
+  text = replaceOnce(text, /^( +\/\/ )各狀態的列數與金額的總和。/m, (_all, before) => before)
+  return replaceOnce(text, /(defineChart\('\w+', )\{[\s\S]*?\n {2}\}\)/, (_all, before) => `${before}${chartObjectText(chart)})`)
 }
 
 // 詳細頁：依表有的動作調整 useActions 與 DetailPage 的屬性
@@ -205,7 +219,7 @@ function relationError (request: ChildRelationSpec, child: TableSummary): string
 
 // 請求的內容不可使用時的原因。可以使用時為 null。summary 為各位置的欄位所屬的表，展開頁為子表
 function requestError (request: NewPageRequest, summary: TableSummary, paths: readonly string[]): string | null {
-  const reference = request.kind === 'list' && request.reference
+  const reference = (request.kind === 'list' || request.kind === 'chart') && request.reference
   const error = (request.kind === 'child'
     ? childPageNameError(request.table, request.name, paths)
     : pageNameError(request.table, request.name, pageFolderOf(request), paths))
@@ -217,12 +231,15 @@ function requestError (request: NewPageRequest, summary: TableSummary, paths: re
   if (request.kind === 'detail') {
     return request.header === null ? null : viewError('header', request.header, summary)
   }
+  if (request.kind === 'chart') {
+    return chartError(request.chart, summary)
+  }
   return LIST_LAYOUTS.includes(request.layout) ? viewError(request.layout, request.view, summary) : `沒有版面 ${request.layout}。`
 }
 
 function templateOf (request: NewPageRequest): string {
-  if (request.kind === 'detail') {
-    return 'detail'
+  if (request.kind === 'detail' || request.kind === 'chart') {
+    return request.kind
   }
   if (request.kind === 'child') {
     return childTemplateOf(request.layout)
@@ -237,6 +254,9 @@ function childTemplateOf (layout: ListLayout): string {
 function pageText (template: string, request: NewPageRequest, has: HasAction): string {
   if (request.kind === 'detail') {
     return detailPageText(template, request, has)
+  }
+  if (request.kind === 'chart') {
+    return chartPageText(template, request)
   }
   return request.kind === 'child' ? childPageText(template, request, has) : listPageText(template, request, has)
 }
@@ -361,10 +381,10 @@ async function createDetailPage (tools: PageTools, request: DetailPageRequest, t
   }
 }
 
-/** 由列表、詳細頁或展開頁的範本建立頁面。詳細頁可一併建立子表區塊，展開頁可一併加入表的詳細頁 */
+/** 由列表、詳細頁、展開頁或圖表的範本建立頁面。詳細頁可一併建立子表區塊，展開頁可一併加入表的詳細頁 */
 export async function createPage (tools: PageTools, input: NewPageRequest): Promise<NewPageResult> {
   const { ts, root } = tools
-  if (input.kind !== 'list' && input.kind !== 'detail' && input.kind !== 'child') {
+  if (!['list', 'detail', 'child', 'chart'].includes(input.kind)) {
     throw new SchemaEditError(`沒有頁面的種類 ${String((input as { kind: unknown }).kind)}。`)
   }
   const request = { ...input, title: input.title.trim() }

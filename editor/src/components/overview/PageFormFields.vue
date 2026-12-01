@@ -1,6 +1,7 @@
 <script lang="ts" setup>
   import type { PageForm } from '@/composables/usePageForm'
   import { relationKey } from '@/composables/usePageForm'
+  import ChartFields from './ChartFields.vue'
   import ViewPositionFields from './ViewPositionFields.vue'
 
   defineProps<{
@@ -60,10 +61,10 @@
           @update:model-value="form.selectType"
         />
 
-        <!-- 沒有子表或類型為詳細頁時停用 -->
+        <!-- 沒有子表或類型為詳細頁、圖表時停用 -->
         <v-checkbox
           density="compact"
-          :disabled="disabled || form.fixed || form.relations.length === 0 || form.type === 'header'"
+          :disabled="disabled || form.fixed || form.relations.length === 0 || form.type === 'header' || form.type === 'chart'"
           hide-details
           label="展開頁"
           :model-value="form.expanded"
@@ -97,7 +98,7 @@
       />
 
       <v-checkbox
-        v-if="form.kind === 'list'"
+        v-if="form.kind === 'list' || form.kind === 'chart'"
         density="compact"
         :disabled="disabled"
         hide-details
@@ -126,7 +127,7 @@
         @update:model-value="form.selectInsert"
       />
 
-      <template v-if="form.showSketch && form.sketchSummary">
+      <template v-if="form.showSketch && form.sketchSummary && form.viewLayout">
         <!-- 頁面的設定與各位置的欄位之間。v-divider 的文字只能置中，靠左須自行排列 -->
         <div class="page-form-fields__section">
           <span class="page-form-fields__section-label text-body-small text-medium-emphasis">版面配置</span>
@@ -135,10 +136,24 @@
 
         <ViewPositionFields
           :disabled="disabled"
-          :layout="form.type"
+          :layout="form.viewLayout"
           :summary="form.sketchSummary"
           :view="form.view"
           @update:view="form.editView"
+        />
+      </template>
+
+      <template v-if="form.kind === 'chart' && form.chart && form.sketchSummary">
+        <div class="page-form-fields__section">
+          <span class="page-form-fields__section-label text-body-small text-medium-emphasis">圖表</span>
+          <v-divider />
+        </div>
+
+        <ChartFields
+          :chart="form.chart"
+          :disabled="disabled"
+          :summary="form.sketchSummary"
+          @update:chart="form.editChart"
         />
       </template>
 

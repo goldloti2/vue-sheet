@@ -31,6 +31,8 @@ export interface TableColumn {
   header: string | null
   /** ref 欄位指向的表的代號。其他欄位與不是以字串直接寫值時為 null */
   refTable: string | null
+  /** select 的 options。其他欄位與不是以字串陣列直接寫值時為 null */
+  options: string[] | null
 }
 
 export interface TableSummary {
@@ -44,6 +46,8 @@ export interface TableSummary {
   idColumn: string | null
   /** 稱呼一列的欄位的 key。不是以字串直接寫值或沒有此設定時為 null */
   labelColumn: string | null
+  /** searchable 中的 key。省略或不是以字串陣列直接寫值時為 null */
+  searchable: string[] | null
   columns: TableColumn[]
 }
 

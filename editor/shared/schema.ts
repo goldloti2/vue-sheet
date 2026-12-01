@@ -80,6 +80,15 @@ export function stringValue (value: SchemaValue | undefined): string | null {
   return value?.kind === 'string' ? value.value : null
 }
 
+// 以字串陣列直接寫值時回傳各字串，其他寫法回傳 null
+export function stringsValue (value: SchemaValue | undefined): string[] | null {
+  if (value?.kind !== 'array') {
+    return null
+  }
+  const strings = value.items.map(item => stringValue(item))
+  return strings.every((item): item is string => item !== null) ? strings : null
+}
+
 /** 設定於表單中的輸入方式，依設定的型別決定 */
 export type OptionControl
   = | { kind: 'boolean' }
@@ -125,8 +134,8 @@ export interface SchemaTypes {
   schemaDocs: Record<string, string>
   /** 虛擬表的規則（VirtualRule）的各項設定的說明，例如 when */
   ruleDocs: Record<string, string>
-  /** 共用色名（例如 vuesheet-red）於淺色與深色主題的色值，取自 vue-build/src/plugins/colors.ts */
-  colors: { light: Record<string, string>, dark: Record<string, string> }
+  /** 共用色名（例如 vuesheet-red）於淺色與深色主題的色值，取自 vue-build/src/plugins/colors.ts。chart 為圖表的色盤，色名對應色值 */
+  colors: { light: Record<string, string>, dark: Record<string, string>, chart: Record<string, string> }
 }
 
 export interface NewColumn {

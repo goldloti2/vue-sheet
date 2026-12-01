@@ -136,7 +136,8 @@ function summary (label: string, virtual: boolean, idHeader: string | null): Tab
     virtual,
     idColumn: idHeader === null ? null : 'code',
     labelColumn: null,
-    columns: idHeader === null ? [] : [{ key: 'code', label: '編號', type: 'text', virtual: false, header: idHeader, refTable: null }],
+    searchable: null,
+    columns: idHeader === null ? [] : [{ key: 'code', label: '編號', type: 'text', virtual: false, header: idHeader, refTable: null, options: null }],
   }
 }
 

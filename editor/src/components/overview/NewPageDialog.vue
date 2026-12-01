@@ -57,7 +57,7 @@
       <v-card-text class="new-page-dialog__fields pt-2">
         <PageFormFields :key="step" :disabled="saving" :form="forms.current.value" @submit="submit" />
 
-        <p class="text-body-small text-medium-emphasis">{{ main.kind === 'list' ? '建立後立即寫入。入口須在「導覽」中加入。' : '建立後立即寫入。' }}</p>
+        <p class="text-body-small text-medium-emphasis">{{ main.kind === 'list' || main.kind === 'chart' ? '建立後立即寫入。入口須在「導覽」中加入。' : '建立後立即寫入。' }}</p>
       </v-card-text>
 
       <v-card-actions>

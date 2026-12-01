@@ -44,7 +44,7 @@ interface FormatRule<Row> {
   color?: ColorName
   sortBy?: RowKey<Row>
 }`
-    const { formatRule } = readSchemaTypes(context.ts, text, { light: {}, dark: {} })
+    const { formatRule } = readSchemaTypes(context.ts, text, { light: {}, dark: {}, chart: {} })
 
     expect(formatRule.map(option => [option.name, option.control])).toEqual([
       ['when', { kind: 'code' }],
@@ -83,7 +83,7 @@ interface Other {
   })
 
   it('reads the column and schema settings of types.ts', () => {
-    const types = readSchemaTypes(context.ts, context.typesText, { light: {}, dark: {} })
+    const types = readSchemaTypes(context.ts, context.typesText, { light: {}, dark: {}, chart: {} })
 
     for (const name of ['default', 'validate', 'showIf', 'value']) {
       expect(types.columnDocs[name]).toBeTruthy()

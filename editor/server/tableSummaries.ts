@@ -1,7 +1,7 @@
 import type { TableColumn, TableSummary } from '../shared/api.ts'
 import type { SchemaValue } from '../shared/schema.ts'
 import type { TypeScript } from './vueBuild.ts'
-import { propertyValue, stringValue } from '../shared/schema.ts'
+import { propertyValue, stringsValue, stringValue } from '../shared/schema.ts'
 import { tableKeyOf } from '../shared/tableKeys.ts'
 import { readProjectFile } from './files.ts'
 import { parseSchema } from './schema/schemaModel.ts'
@@ -17,7 +17,9 @@ function columnsOf (value: SchemaValue | undefined, virtual: boolean, noHeader: 
     const sheetHeader = propertyValue(item, 'sheetHeader')
     const header = noHeader ? null : (sheetHeader ? stringValue(sheetHeader) : label)
     const refTable = stringValue(propertyValue(item, 'refTable'))
-    return key === null ? [] : [{ key, label, type: stringValue(propertyValue(item, 'type')), virtual, header, refTable }]
+    const type = stringValue(propertyValue(item, 'type'))
+    const options = type === 'select' ? stringsValue(propertyValue(item, 'options')) : null
+    return key === null ? [] : [{ key, label, type, virtual, header, refTable, options }]
   })
 }
 
@@ -25,7 +27,7 @@ function columnsOf (value: SchemaValue | undefined, virtual: boolean, noHeader: 
 export function readTableSummary (ts: TypeScript, text: string): TableSummary {
   const { schema, variable, virtual } = parseSchema(ts, text)
   if (!schema) {
-    return { label: null, variable, virtual, idColumn: null, labelColumn: null, columns: [] }
+    return { label: null, variable, virtual, idColumn: null, labelColumn: null, searchable: null, columns: [] }
   }
   return {
     label: stringValue(propertyValue(schema, 'tableLabel')),
@@ -33,6 +35,7 @@ export function readTableSummary (ts: TypeScript, text: string): TableSummary {
     virtual,
     idColumn: stringValue(propertyValue(schema, 'idColumn')),
     labelColumn: stringValue(propertyValue(schema, 'labelColumn')),
+    searchable: stringsValue(propertyValue(schema, 'searchable')),
     columns: [...columnsOf(propertyValue(schema, 'columns'), false, virtual), ...columnsOf(propertyValue(schema, 'virtualColumns'), true, true)],
   }
 }

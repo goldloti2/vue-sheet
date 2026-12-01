@@ -10,7 +10,8 @@ function summaryOf (types: Record<string, string>, labelColumn: string | null = 
     virtual: false,
     idColumn: null,
     labelColumn,
-    columns: Object.entries(types).map(([key, type]) => ({ key, label: key === 'name' ? '名稱' : null, type, virtual: false, header: null, refTable: null })),
+    searchable: null,
+    columns: Object.entries(types).map(([key, type]) => ({ key, label: key === 'name' ? '名稱' : null, type, virtual: false, header: null, refTable: null, options: null })),
   }
 }
 
@@ -95,10 +96,10 @@ describe('expanded pages', () => {
   const paths = [detailPageFileOf('order'), 'vue-build/src/pages/order/[id]/line.vue']
 
   function childOf (label: string | null, columns: TableSummary['columns']): TableSummary {
-    return { label, variable: null, virtual: false, idColumn: null, labelColumn: null, columns }
+    return { label, variable: null, virtual: false, idColumn: null, labelColumn: null, searchable: null, columns }
   }
 
-  const ref = (key: string, refTable: string, label: string | null = null, virtual = false) => ({ key, label, type: 'ref', virtual, header: null, refTable })
+  const ref = (key: string, refTable: string, label: string | null = null, virtual = false) => ({ key, label, type: 'ref', virtual, header: null, refTable, options: null })
 
   it('lists the ref columns that point to the table in the order of schemas', () => {
     const tables = {

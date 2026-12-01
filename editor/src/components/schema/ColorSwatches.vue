@@ -1,28 +1,27 @@
 <script lang="ts" setup>
   import { mdiCancel } from '@mdi/js'
-  import { inject } from 'vue'
-  import { useColorValue } from '@/composables/useColorValue'
-  import { SCHEMA_FORM_KEY } from '@/composables/useSchemaForm'
 
-  defineProps<{
+  const { none = true } = defineProps<{
     /** 可選的色名 */
     names: readonly string[]
     /** 目前的色名。沒有設定時為 null */
     selected: string | null
+    /** 色名的色值 */
+    colorOf: (name: string) => string | undefined
+    /** 有「不設定」的選項 */
+    none?: boolean
     disabled?: boolean
   }>()
 
   const emit = defineEmits<{
     select: [name: string | null]
   }>()
-
-  const form = inject(SCHEMA_FORM_KEY)!
-  const colorOf = useColorValue(() => form.types.value)
 </script>
 
 <template>
   <div class="color-swatches">
     <button
+      v-if="none"
       aria-label="不設定"
       class="color-swatches__swatch color-swatches__swatch--none"
       :class="{ 'color-swatches__swatch--selected': selected === null }"

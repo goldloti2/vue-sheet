@@ -1,13 +1,14 @@
 import type { CodeContext, SchemaEdit, SchemaModel, SchemaPath, SchemaTypes } from '../../shared/schema'
 import type { InjectionKey, ShallowRef } from 'vue'
 import { onBeforeUnmount, shallowRef, toValue, watch } from 'vue'
-import { editSchema, fetchCodeContext, fetchDiagnostics, fetchSchemaTypes, parseSchemaText } from '@/api'
+import { editSchema, fetchCodeContext, fetchDiagnostics, parseSchemaText } from '@/api'
 import { liveProblems } from '@/components/file/typeScript'
 import { useFilesStore } from '@/stores/files'
 import { useProblemsStore } from '@/stores/problems'
 import { literalText } from '../../shared/schema'
 import { idHeaderOfSchema } from '../../shared/schemaForm'
 import { tableKeyOf } from '../../shared/tableKeys'
+import { useSchemaTypes } from './useSchemaTypes'
 
 /** 修改表頭的方式：sheet 為自行修改 Sheet 的表頭，keep 為加上 sheetHeader 保留原表頭 */
 export type HeaderChange = 'sheet' | 'keep'
@@ -41,26 +42,16 @@ export const SCHEMA_FORM_KEY: InjectionKey<SchemaForm> = Symbol('schemaForm')
 // 停止修改此毫秒數後，於背景檢查整個檔案
 const CHECK_DELAY = 500
 
-let typesRequest: Promise<SchemaTypes> | null = null
-
 // 表單的修改寫入記憶體中的內容，與文字編輯器相同，按儲存才寫入檔案
 export function useSchemaForm (pathSource: () => string, textSource: () => string): SchemaForm {
   const files = useFilesStore()
   const problems = useProblemsStore()
   const model = shallowRef<SchemaModel | null>(null)
-  const types = shallowRef<SchemaTypes | null>(null)
+  const types = useSchemaTypes()
   // model 對應的內容
   let modelText: string | null = null
   let queue: Promise<unknown> = Promise.resolve()
   let checkTimer: ReturnType<typeof setTimeout> | undefined
-
-  typesRequest ??= fetchSchemaTypes()
-  typesRequest.then(result => {
-    types.value = result
-  }).catch(error => {
-    typesRequest = null
-    files.message = (error as Error).message
-  })
 
   // 文字編輯器未顯示，未儲存的內容的檢查改由此處執行
   const scheduleCheck = () => {

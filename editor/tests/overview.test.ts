@@ -15,8 +15,8 @@ describe('overviewRows', () => {
         'vue-build/src/schema/tables/order.ts',
       ],
       tables: {
-        order: { label: '訂單', variable: 'orderSchema', virtual: false, idColumn: null, labelColumn: null, columns: [] },
-        draft: { label: null, variable: 'draftSchema', virtual: false, idColumn: null, labelColumn: null, columns: [] },
+        order: { label: '訂單', variable: 'orderSchema', virtual: false, idColumn: null, labelColumn: null, searchable: null, columns: [] },
+        draft: { label: null, variable: 'draftSchema', virtual: false, idColumn: null, labelColumn: null, searchable: null, columns: [] },
       },
       mockCsv: { order: 'vue-build/mock/order-test.csv' },
     })
@@ -71,8 +71,8 @@ describe('mockOverviewRows', () => {
     const rows = mockOverviewRows({ csv: {} }, {
       paths: [],
       tables: {
-        order: { label: '訂單', variable: null, virtual: false, idColumn: null, labelColumn: null, columns: [] },
-        ledger: { label: '帳目', variable: null, virtual: true, idColumn: null, labelColumn: null, columns: [] },
+        order: { label: '訂單', variable: null, virtual: false, idColumn: null, labelColumn: null, searchable: null, columns: [] },
+        ledger: { label: '帳目', variable: null, virtual: true, idColumn: null, labelColumn: null, searchable: null, columns: [] },
       },
       tableOrder: ['order', 'ledger'],
       csvRows: {},
@@ -85,9 +85,9 @@ describe('mockOverviewRows', () => {
     const rows = mockOverviewRows({ csv: { order: 'vue-build/mock/order-test.csv', ghost: 'vue-build/mock/ghost.csv' } }, {
       paths: ['vue-build/mock/customer-test.csv', 'vue-build/mock/extra.csv', 'vue-build/mock/order-test.csv'],
       tables: {
-        customer: { label: '客戶', variable: null, virtual: false, idColumn: null, labelColumn: null, columns: [] },
-        draft: { label: null, variable: null, virtual: false, idColumn: null, labelColumn: null, columns: [] },
-        order: { label: '訂單', variable: null, virtual: false, idColumn: null, labelColumn: null, columns: [] },
+        customer: { label: '客戶', variable: null, virtual: false, idColumn: null, labelColumn: null, searchable: null, columns: [] },
+        draft: { label: null, variable: null, virtual: false, idColumn: null, labelColumn: null, searchable: null, columns: [] },
+        order: { label: '訂單', variable: null, virtual: false, idColumn: null, labelColumn: null, searchable: null, columns: [] },
       },
       tableOrder: ['order', 'customer'],
       csvRows: { 'vue-build/mock/order-test.csv': 3, 'vue-build/mock/customer-test.csv': 0, 'vue-build/mock/extra.csv': 1 },

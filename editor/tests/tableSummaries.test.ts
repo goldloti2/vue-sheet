@@ -70,17 +70,23 @@ describe('table summaries', () => {
     }`
 
     expect(readTableSummary(ts, text).columns).toEqual([
-      { key: 'name', label: '名稱', type: 'text', virtual: false, header: '名稱', refTable: null },
-      { key: 'customer', label: '客戶', type: 'ref', virtual: false, header: '客戶', refTable: 'customer' },
-      { key: 'code', label: '編號', type: 'text', virtual: false, header: 'ORD-ID', refTable: null },
-      { key: 'status', label: null, type: 'select', virtual: false, header: null, refTable: null },
-      { key: 'total', label: '總額', type: 'number', virtual: true, header: null, refTable: null },
+      { key: 'name', label: '名稱', type: 'text', virtual: false, header: '名稱', refTable: null, options: null },
+      { key: 'customer', label: '客戶', type: 'ref', virtual: false, header: '客戶', refTable: 'customer', options: null },
+      { key: 'code', label: '編號', type: 'text', virtual: false, header: 'ORD-ID', refTable: null, options: null },
+      { key: 'status', label: null, type: 'select', virtual: false, header: null, refTable: null, options: ['a'] },
+      { key: 'total', label: '總額', type: 'number', virtual: true, header: null, refTable: null, options: null },
     ])
   })
 
   it('reads the primary key column', () => {
     expect(readTableSummary(ts, 'export const s = { tableLabel: \'訂單\', idColumn: \'code\', columns: [] }').idColumn).toBe('code')
     expect(readTableSummary(ts, 'export const s = { tableLabel: \'訂單\', idColumn: KEY, columns: [] }').idColumn).toBeNull()
+  })
+
+  it('reads the searchable columns', () => {
+    expect(readTableSummary(ts, 'export const s = { tableLabel: \'訂單\', searchable: [\'a\', \'b\'], columns: [] }').searchable).toEqual(['a', 'b'])
+    expect(readTableSummary(ts, 'export const s = { tableLabel: \'訂單\', searchable: KEYS, columns: [] }').searchable).toBeNull()
+    expect(readTableSummary(ts, 'export const s = { tableLabel: \'訂單\', columns: [{ key: \'s\', type: \'select\', options: OPTIONS }] }').columns[0]?.options).toBeNull()
   })
 
   it('reads the label column', () => {
@@ -101,12 +107,13 @@ describe('table summaries', () => {
       virtual: true,
       idColumn: null,
       labelColumn: null,
-      columns: [{ key: 'kind', label: '種類', type: 'text', virtual: false, header: null, refTable: null }],
+      searchable: null,
+      columns: [{ key: 'kind', label: '種類', type: 'text', virtual: false, header: null, refTable: null, options: null }],
     })
   })
 
   it('has no label and no columns without a schema object', () => {
-    expect(readTableSummary(ts, 'export const s = { columns: [{ key: \'a\' }] }')).toEqual({ label: null, variable: null, virtual: false, idColumn: null, labelColumn: null, columns: [] })
+    expect(readTableSummary(ts, 'export const s = { columns: [{ key: \'a\' }] }')).toEqual({ label: null, variable: null, virtual: false, idColumn: null, labelColumn: null, searchable: null, columns: [] })
   })
 
   it('reads the table files only', async () => {
@@ -121,8 +128,8 @@ describe('table summaries', () => {
       'vue-build/src/schema/tables/draft.ts',
       'vue-build/src/schema/tables/order.ts',
     ])).toEqual({
-      draft: { label: null, variable: null, virtual: false, idColumn: null, labelColumn: null, columns: [] },
-      order: { label: '訂單', variable: null, virtual: false, idColumn: null, labelColumn: null, columns: [{ key: 'a', label: null, type: null, virtual: false, header: null, refTable: null }] },
+      draft: { label: null, variable: null, virtual: false, idColumn: null, labelColumn: null, searchable: null, columns: [] },
+      order: { label: '訂單', variable: null, virtual: false, idColumn: null, labelColumn: null, searchable: null, columns: [{ key: 'a', label: null, type: null, virtual: false, header: null, refTable: null, options: null }] },
     })
   })
 })

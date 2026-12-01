@@ -30,6 +30,33 @@ function sourceOf (paths: string[] = [], extra: TableSummary['columns'] = []): P
 
 const LINE = pageFileOf('order', 'line', 'row')
 
+describe('the two steps of a page', () => {
+  it('checks the table, the name and the title on the first step', () => {
+    const form = reactive(usePageForm(sourceOf()))
+    expect(form.basicValid).toBe(false)
+
+    form.selectTable('order')
+    expect(form.basicValid).toBe(true)
+
+    form.editName('Bad')
+    expect(form.basicValid).toBe(false)
+    form.editName('index')
+    form.editTitle(' ')
+    expect(form.basicValid).toBe(false)
+  })
+
+  it('checks the view on the second step', () => {
+    const form = reactive(usePageForm(sourceOf()))
+    form.selectTable('order')
+    expect(form.contentValid).toBe(true)
+
+    form.editView({})
+    expect(form.contentValid).toBe(false)
+    expect(form.basicValid).toBe(true)
+    expect(form.valid).toBe(false)
+  })
+})
+
 describe('chart pages', () => {
   function chartForm (paths: string[] = []) {
     const source = sourceOf(paths, [column('qty', 'number')])
@@ -81,7 +108,8 @@ describe('chart pages', () => {
     form.selectType('chart')
 
     expect(form.chart?.group).toBeNull()
-    expect(form.valid).toBe(false)
+    expect(form.basicValid).toBe(true)
+    expect(form.contentValid).toBe(false)
   })
 
   it('goes back to the default chart when the table changes', () => {
@@ -208,17 +236,54 @@ describe('useNewPageForms', () => {
     expect([page.table, page.kind, page.name, page.title]).toEqual(['order', 'child', 'note', '備註'])
   })
 
-  it('moves between the pages', () => {
+  it('has two steps for each page', () => {
+    const forms = formsOf(sourceOf())
+    expect(forms.steps.value).toHaveLength(2)
+
+    forms.main.selectBlock('line.order', true)
+    forms.main.selectBlock('note.order', true)
+    expect(forms.steps.value.map(step => [step.form.name, step.part])).toEqual([
+      ['index', 'basic'],
+      ['index', 'content'],
+      ['line', 'basic'],
+      ['line', 'content'],
+      ['note', 'basic'],
+      ['note', 'content'],
+    ])
+
+    forms.main.selectBlock('line.order', false)
+    forms.main.selectBlock('note.order', false)
+    expect(forms.steps.value).toHaveLength(2)
+  })
+
+  it('moves between the steps', () => {
     const forms = formsOf(sourceOf())
     forms.main.selectBlock('line.order', true)
     expect(forms.last.value).toBe(false)
 
     forms.next()
-    expect(forms.current.value.name).toBe('line')
+    expect(forms.current.value).toEqual({ form: forms.main, part: 'content' })
+
+    forms.next()
+    expect([forms.current.value.form.name, forms.current.value.part]).toEqual(['line', 'basic'])
+
+    forms.next()
+    expect(forms.current.value.part).toBe('content')
     expect(forms.last.value).toBe(true)
 
     forms.back()
-    expect(forms.current.value).toBe(forms.main)
+    forms.back()
+    forms.back()
+    expect(forms.current.value).toEqual({ form: forms.main, part: 'basic' })
+  })
+
+  it('stays on a step that is not complete', () => {
+    const forms = formsOf(sourceOf())
+    forms.main.editName('')
+    expect(forms.currentValid.value).toBe(false)
+
+    forms.next()
+    expect(forms.step.value).toBe(0)
   })
 
   it('keeps the content of a page that stays checked', () => {

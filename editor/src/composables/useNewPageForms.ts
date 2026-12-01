@@ -1,10 +1,16 @@
 import type { ChildBlockRequest, NewPageRequest } from '../../shared/pageFiles'
-import type { PageForm, PageFormSource } from './usePageForm'
+import type { PageForm, PageFormSource, PagePart } from './usePageForm'
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { defaultPageTitle } from '../../shared/pageFiles'
 import { usePageForm } from './usePageForm'
 
-// 新增頁面的小視窗的各頁：第一頁為要新增的頁面，詳細頁勾選的每個新的展開頁各一頁
+/** 小視窗的一頁：一個頁面的第一頁（basic）或第二頁（content） */
+export interface PageStep {
+  form: PageForm
+  part: PagePart
+}
+
+// 新增頁面的小視窗的各頁：先為要新增的頁面，再為詳細頁勾選的每個新的展開頁，每個頁面兩頁
 export function useNewPageForms (source: PageFormSource, options: { paused: () => boolean }) {
   const main = reactive(usePageForm(source, options))
   // 新的展開頁的表單，依子表區塊的順序
@@ -45,8 +51,11 @@ export function useNewPageForms (source: PageFormSource, options: { paused: () =
   }, { flush: 'sync' })
 
   const pages = computed<PageForm[]>(() => [main, ...children.value.map(entry => entry.form)])
-  const current = computed(() => pages.value[step.value] ?? main)
-  const last = computed(() => step.value >= pages.value.length - 1)
+  // 每個頁面兩頁：第一頁為表、檔名與標題，第二頁為示意圖或圖表
+  const steps = computed<PageStep[]>(() => pages.value.flatMap(form => [{ form, part: 'basic' as const }, { form, part: 'content' as const }]))
+  const current = computed(() => steps.value[step.value] ?? { form: main, part: 'basic' as const })
+  const currentValid = computed(() => current.value.part === 'basic' ? current.value.form.basicValid : current.value.form.contentValid)
+  const last = computed(() => step.value >= steps.value.length - 1)
   const valid = computed(() => pages.value.every(page => page.valid))
 
   function reset (): void {
@@ -55,7 +64,7 @@ export function useNewPageForms (source: PageFormSource, options: { paused: () =
   }
 
   function next (): void {
-    if (current.value.valid && !last.value) {
+    if (currentValid.value && !last.value) {
       step.value += 1
     }
   }
@@ -83,5 +92,5 @@ export function useNewPageForms (source: PageFormSource, options: { paused: () =
     return main.requestOf(blocks)
   }
 
-  return { main, children, step, pages, current, last, valid, reset, next, back, requestOf }
+  return { main, children, step, pages, steps, current, currentValid, last, valid, reset, next, back, requestOf }
 }

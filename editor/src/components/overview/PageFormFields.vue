@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-  import type { PageForm } from '@/composables/usePageForm'
+  import type { PageForm, PagePart } from '@/composables/usePageForm'
   import { relationKey } from '@/composables/usePageForm'
   import ChartFields from './ChartFields.vue'
   import ViewPositionFields from './ViewPositionFields.vue'
@@ -7,6 +7,8 @@
   defineProps<{
     /** 一個頁面的表單（usePageForm 的回傳值，以 reactive 包裝） */
     form: PageForm
+    /** 顯示此頁面的第一頁或第二頁 */
+    part: PagePart
     disabled: boolean
   }>()
 
@@ -17,7 +19,7 @@
 </script>
 
 <template>
-  <div class="page-form-fields">
+  <div v-if="part === 'basic'" class="page-form-fields">
     <!-- 固定的展開頁不可修改表、展開頁與子表 -->
     <v-select
       density="compact"
@@ -108,17 +110,7 @@
       />
 
       <v-checkbox
-        v-else-if="form.kind === 'detail'"
-        density="compact"
-        :disabled="disabled"
-        hide-details
-        label="標頭"
-        :model-value="form.hasHeader"
-        @update:model-value="form.selectHeader"
-      />
-
-      <v-checkbox
-        v-else-if="!form.fixed"
+        v-else-if="form.kind === 'child' && !form.fixed"
         density="compact"
         :disabled="disabled || !form.hasDetail"
         hide-details
@@ -126,55 +118,67 @@
         :model-value="form.insert && form.hasDetail"
         @update:model-value="form.selectInsert"
       />
+    </template>
+  </div>
 
-      <template v-if="form.showSketch && form.sketchSummary && form.viewLayout">
-        <!-- 頁面的設定與各位置的欄位之間。v-divider 的文字只能置中，靠左須自行排列 -->
-        <div class="page-form-fields__section">
-          <span class="page-form-fields__section-label text-body-small text-medium-emphasis">版面配置</span>
-          <v-divider />
-        </div>
+  <div v-else-if="form.summary" class="page-form-fields">
+    <v-checkbox
+      v-if="form.kind === 'detail'"
+      density="compact"
+      :disabled="disabled"
+      hide-details
+      label="標頭"
+      :model-value="form.hasHeader"
+      @update:model-value="form.selectHeader"
+    />
 
-        <ViewPositionFields
-          :disabled="disabled"
-          :layout="form.viewLayout"
-          :summary="form.sketchSummary"
-          :view="form.view"
-          @update:view="form.editView"
-        />
-      </template>
+    <template v-if="form.showSketch && form.sketchSummary && form.viewLayout">
+      <!-- 頁面的設定與各位置的欄位之間。v-divider 的文字只能置中，靠左須自行排列 -->
+      <div class="page-form-fields__section">
+        <span class="page-form-fields__section-label text-body-small text-medium-emphasis">版面配置</span>
+        <v-divider />
+      </div>
 
-      <template v-if="form.kind === 'chart' && form.chart && form.sketchSummary">
-        <div class="page-form-fields__section">
-          <span class="page-form-fields__section-label text-body-small text-medium-emphasis">圖表</span>
-          <v-divider />
-        </div>
+      <ViewPositionFields
+        :disabled="disabled"
+        :layout="form.viewLayout"
+        :summary="form.sketchSummary"
+        :view="form.view"
+        @update:view="form.editView"
+      />
+    </template>
 
-        <ChartFields
-          :chart="form.chart"
-          :disabled="disabled"
-          :summary="form.sketchSummary"
-          @update:chart="form.editChart"
-        />
-      </template>
+    <template v-if="form.kind === 'chart' && form.chart && form.sketchSummary">
+      <div class="page-form-fields__section">
+        <span class="page-form-fields__section-label text-body-small text-medium-emphasis">圖表</span>
+        <v-divider />
+      </div>
 
-      <template v-if="form.blockItems.length > 0">
-        <div class="page-form-fields__section">
-          <span class="page-form-fields__section-label text-body-small text-medium-emphasis">子表區塊</span>
-          <v-divider />
-        </div>
+      <ChartFields
+        :chart="form.chart"
+        :disabled="disabled"
+        :summary="form.sketchSummary"
+        @update:chart="form.editChart"
+      />
+    </template>
 
-        <!-- 已有 [id]/子表.vue 的項目使用此檔，其他項目於之後的頁新增展開頁 -->
-        <v-checkbox
-          v-for="item in form.blockItems"
-          :key="item.key"
-          density="compact"
-          :disabled="disabled"
-          hide-details
-          :label="item.relation.title"
-          :model-value="item.checked"
-          @update:model-value="value => form.selectBlock(item.key, value)"
-        />
-      </template>
+    <template v-if="form.blockItems.length > 0">
+      <div class="page-form-fields__section">
+        <span class="page-form-fields__section-label text-body-small text-medium-emphasis">子表區塊</span>
+        <v-divider />
+      </div>
+
+      <!-- 已有 [id]/子表.vue 的項目使用此檔，其他項目於之後的頁新增展開頁 -->
+      <v-checkbox
+        v-for="item in form.blockItems"
+        :key="item.key"
+        density="compact"
+        :disabled="disabled"
+        hide-details
+        :label="item.relation.title"
+        :model-value="item.checked"
+        @update:model-value="value => form.selectBlock(item.key, value)"
+      />
     </template>
   </div>
 </template>

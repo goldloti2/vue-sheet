@@ -48,6 +48,9 @@ export interface ChildBlockItem {
 /** 類型的選單的值：列表與展開頁的版面、詳細頁（header），或圖表 */
 export type PageType = ViewLayout | 'chart'
 
+/** 一個頁面的兩頁：basic 為表、檔名與標題，content 為示意圖或圖表 */
+export type PagePart = 'basic' | 'content'
+
 /** 以 reactive 包裝的表單，交給 PageFormFields */
 export type PageForm = UnwrapNestedRefs<ReturnType<typeof usePageForm>>
 
@@ -283,13 +286,17 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     }
     return reference.value ? `_ref/${name.value}.vue` : routeOfPage(pageFileOf(table.value, name.value, 'table')) ?? ''
   })
-  const valid = computed(() => summary.value !== null
+  // 第一頁：表、子表、檔名與標題
+  const basicValid = computed(() => summary.value !== null
     && sketchSummary.value !== null
     && name.value !== ''
     && nameError.value === null
-    && (folder.value === 'reference' || title.value.trim() !== '')
+    && (folder.value === 'reference' || title.value.trim() !== ''))
+  // 第二頁：示意圖的各位置或圖表
+  const contentValid = computed(() => sketchSummary.value !== null
     && (!showSketch.value || viewLayout.value === null || viewError(viewLayout.value, view.value, sketchSummary.value) === null)
     && (kind.value !== 'chart' || (chart.value !== null && chartError(chart.value, sketchSummary.value) === null)))
+  const valid = computed(() => basicValid.value && contentValid.value)
 
   /** 送出的請求。須先選擇表。children 為詳細頁的子表區塊 */
   function requestOf (children: ChildBlockRequest[] = []): NewPageRequest {
@@ -349,6 +356,8 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     newBlocks,
     nameError,
     nameHint,
+    basicValid,
+    contentValid,
     valid,
     reset,
     selectBlock,

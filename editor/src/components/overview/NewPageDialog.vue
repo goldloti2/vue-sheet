@@ -27,8 +27,8 @@
     }
   })
 
-  // 有多頁時，標題加上頁數
-  const title = computed(() => forms.pages.value.length > 1 ? `新增頁面（${step.value + 1}/${forms.pages.value.length}）` : '新增頁面')
+  // 標題加上頁數
+  const title = computed(() => `新增頁面（${step.value + 1}/${forms.steps.value.length}）`)
 
   // 不是最後一頁時，前往下一頁
   async function submit (): Promise<void> {
@@ -55,9 +55,15 @@
     <v-card class="editor-compact-inputs" :title="title">
       <!-- 可捲動的內容區裁掉超出上緣的部分，上方須留空間給第一個欄位的浮動標籤 -->
       <v-card-text class="new-page-dialog__fields pt-2">
-        <PageFormFields :key="step" :disabled="saving" :form="forms.current.value" @submit="submit" />
+        <PageFormFields
+          :key="step"
+          :disabled="saving"
+          :form="forms.current.value.form"
+          :part="forms.current.value.part"
+          @submit="submit"
+        />
 
-        <p class="text-body-small text-medium-emphasis">{{ main.kind === 'list' || main.kind === 'chart' ? '建立後立即寫入。入口須在「導覽」中加入。' : '建立後立即寫入。' }}</p>
+        <p v-if="forms.last.value" class="text-body-small text-medium-emphasis">{{ main.kind === 'list' || main.kind === 'chart' ? '建立後立即寫入。入口須在「導覽」中加入。' : '建立後立即寫入。' }}</p>
       </v-card-text>
 
       <v-card-actions>
@@ -69,7 +75,7 @@
         <v-btn
           v-if="!forms.last.value"
           color="primary"
-          :disabled="!forms.current.value.valid"
+          :disabled="!forms.currentValid.value"
           text="下一頁"
           @click="forms.next"
         />

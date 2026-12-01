@@ -108,6 +108,11 @@
     </div>
 
     <template v-if="info.values">
+      <div class="chart-fields__section">
+        <span class="chart-fields__section-label text-body-small text-medium-emphasis">數值</span>
+        <v-divider />
+      </div>
+
       <ChartValueRow
         v-for="(value, index) in chart.values"
         :key="index"

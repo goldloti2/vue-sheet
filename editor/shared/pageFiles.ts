@@ -1,9 +1,10 @@
 // 由範本新增頁面：頁面的路徑、輸入的檢查，以及各版面與標頭的位置
 import type { TableColumn, TableSummary } from './api.ts'
 import type { ChartSpec } from './chartPages.ts'
+import type { TabRequest } from './tabPages.ts'
 import { PAGES_DIR } from './tableFiles.ts'
 
-export type PageKind = 'list' | 'detail' | 'child' | 'chart'
+export type PageKind = 'list' | 'detail' | 'child' | 'chart' | 'tabs'
 
 export type ListLayout = 'list' | 'profile' | 'gallery' | 'card'
 
@@ -36,6 +37,8 @@ export interface ListPageRequest extends PageRequestBase {
   kind: 'list'
   /** 引用畫面：寫入 _ref/，沒有網址 */
   reference: boolean
+  /** 引用畫面所在的資料夾，pages/ 中的資料夾名稱。有網址的頁面為表的資料夾 */
+  directory: string
   layout: ListLayout
   view: ViewSelection
 }
@@ -78,16 +81,32 @@ export interface ChartPageRequest extends PageRequestBase {
   kind: 'chart'
   /** 引用畫面：寫入 _ref/，沒有網址 */
   reference: boolean
+  /** 引用畫面所在的資料夾，pages/ 中的資料夾名稱。有網址的頁面為表的資料夾 */
+  directory: string
   chart: ChartSpec
 }
 
-export type NewPageRequest = ListPageRequest | DetailPageRequest | ChildPageRequest | ChartPageRequest
+/** 頁籤頁：每個頁籤為一個現有的頁面。不屬於任何表 */
+export interface TabsPageRequest {
+  kind: 'tabs'
+  /** pages/ 中的資料夾名稱：表的資料夾或獨立頁面的資料夾 */
+  directory: string
+  /** 檔名，不含 .vue */
+  name: string
+  /** 頁面的標題。引用畫面不使用 */
+  title: string
+  /** 引用畫面：寫入 _ref/，沒有網址 */
+  reference: boolean
+  tabs: TabRequest[]
+}
+
+export type NewPageRequest = ListPageRequest | DetailPageRequest | ChildPageRequest | ChartPageRequest | TabsPageRequest
 
 /** 刪除頁面時一併修改與須自行修改的檔案 */
 export interface PageDeletion {
   path: string
-  /** 移除子表區塊的檔案，以及各區塊的標題 */
-  childLists: { file: string, titles: string[] }[]
+  /** 移除子表區塊或頁籤的檔案，以及各區塊的標題或各頁籤的名稱 */
+  removals: { file: string, kind: 'child' | 'tab', titles: string[] }[]
   /** 匯入此頁、不修改的檔案 */
   importers: string[]
 }
@@ -155,10 +174,39 @@ export const VIEW_LAYOUTS: Readonly<Record<ViewLayout, { title: string, position
 const FOLDER_PATHS: Readonly<Record<PageFolder, string>> = { table: '', reference: '_ref/', row: '[id]/' }
 
 export function pageFolderOf (request: NewPageRequest): PageFolder {
-  if (request.kind !== 'list' && request.kind !== 'chart') {
+  if (request.kind === 'detail' || request.kind === 'child') {
     return 'row'
   }
   return request.reference ? 'reference' : 'table'
+}
+
+/** 新頁面所在的資料夾：引用畫面與頁籤頁為所選的資料夾，其他頁面為表的資料夾 */
+export function pageDirectoryOf (request: NewPageRequest): string {
+  if (request.kind === 'tabs') {
+    return request.directory
+  }
+  return (request.kind === 'list' || request.kind === 'chart') && request.reference ? request.directory : request.table
+}
+
+/** pages/ 中現有的獨立頁面的資料夾，即表以外的資料夾，依名稱排序 */
+export function standaloneDirectories (paths: readonly string[], tables: Iterable<string>): string[] {
+  const keys = new Set(tables)
+  const found = new Set(paths.filter(path => path.startsWith(PAGES_DIR))
+    .map(path => path.slice(PAGES_DIR.length).split('/'))
+    .filter(parts => parts.length > 1 && /^[a-z]/i.test(parts[0]!) && !keys.has(parts[0]!))
+    .map(parts => parts[0]!))
+  return [...found].toSorted()
+}
+
+/** 資料夾不可使用時的原因：表的資料夾或獨立頁面的資料夾，命名規則與表的代號相同。可以使用時為 null */
+export function directoryError (directory: string, paths: readonly string[]): string | null {
+  if (directory === '') {
+    return '請選擇或輸入資料夾。'
+  }
+  if (!/^[a-z][a-z\d]*$/i.test(directory) || directory.charAt(0) !== directory.charAt(0).toLowerCase()) {
+    return '資料夾只能使用英文字母與數字，且第一個字為小寫英文字母。'
+  }
+  return paths.includes(`${PAGES_DIR}${directory}.vue`) ? `已有頁面 ${directory}.vue，資料夾不能同名。` : null
 }
 
 export function pageFileOf (table: string, name: string, folder: PageFolder): string {
@@ -182,12 +230,23 @@ export function pageNameError (table: string, name: string, folder: PageFolder, 
   return folder === 'table' && paths.some(path => path.startsWith(`${PAGES_DIR}${table}/${name}/`)) ? `已有資料夾 ${name}。` : null
 }
 
-/** 檔名的預設值：列表為 index，圖表為 chart。引用畫面為表名加 List 或 Chart。已有此檔時為空白 */
-export function defaultPageName (table: string, folder: PageFolder, paths: readonly string[], chart = false): string {
-  const name = folder === 'reference'
-    ? `${table.charAt(0).toUpperCase()}${table.slice(1)}${chart ? 'Chart' : 'List'}`
-    : (chart ? 'chart' : 'index')
-  return paths.includes(pageFileOf(table, name, folder)) ? '' : name
+/** 有網址的頁面的檔名的預設值 */
+const ROUTE_NAMES = { list: 'index', chart: 'chart', tabs: 'tabs' } as const
+/** 引用畫面的檔名的預設值的字尾 */
+const REFERENCE_SUFFIXES = { list: 'List', chart: 'Chart', tabs: 'Tabs' } as const
+
+/**
+ * 檔名的預設值：列表為 index，圖表為 chart，頁籤頁為 tabs，獨立頁面的資料夾中的頁籤頁為 index。
+ * 引用畫面為 base（表名或資料夾）加 List、Chart 或 Tabs。已有此檔時為空白
+ */
+export function defaultPageName (directory: string, folder: PageFolder, paths: readonly string[], kind: 'list' | 'chart' | 'tabs' = 'list', base = directory, tableFolder = true): string {
+  let name: string = ROUTE_NAMES[kind]
+  if (folder === 'reference') {
+    name = `${base.charAt(0).toUpperCase()}${base.slice(1)}${REFERENCE_SUFFIXES[kind]}`
+  } else if (kind === 'tabs' && !tableFolder) {
+    name = 'index'
+  }
+  return paths.includes(pageFileOf(directory, name, folder)) ? '' : name
 }
 
 /** 表的詳細頁 */

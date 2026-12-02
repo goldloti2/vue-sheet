@@ -111,7 +111,7 @@ describe('deletePage', () => {
   it('deletes an expanded page and removes its block from the detail page', async () => {
     const plan = await planPageDeletion(tools, `${PAGES}order/[id]/line.vue`)
 
-    expect(plan).toEqual({ path: `${PAGES}order/[id]/line.vue`, childLists: [{ file: `${PAGES}order/[id]/index.vue`, titles: ['明細'] }], importers: [] })
+    expect(plan).toEqual({ path: `${PAGES}order/[id]/line.vue`, removals: [{ file: `${PAGES}order/[id]/index.vue`, kind: 'child', titles: ['明細'] }], importers: [] })
 
     const result = await deletePage(tools, `${PAGES}order/[id]/line.vue`)
 
@@ -145,7 +145,7 @@ describe('deletePage', () => {
 
     const plan = await planPageDeletion(tools, `${PAGES}order/index.vue`)
 
-    expect(plan.childLists).toEqual([])
+    expect(plan.removals).toEqual([])
     expect(plan.importers.toSorted()).toEqual(['vue-build/src/composables/actions/useOrderActions.ts', `${PAGES}dashboard/index.vue`, `${PAGES}report/index.vue`])
 
     await deletePage(tools, `${PAGES}order/index.vue`)
@@ -162,7 +162,7 @@ describe('deletePage', () => {
 
     const plan = await planPageDeletion(tools, `${PAGES}order/[id]/line.vue`)
 
-    expect(plan.childLists).toEqual([])
+    expect(plan.removals).toEqual([])
     expect(plan.importers).toEqual([`${PAGES}order/[id]/index.vue`])
 
     await deletePage(tools, `${PAGES}order/[id]/line.vue`)

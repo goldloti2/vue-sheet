@@ -27,6 +27,9 @@
     }
   })
 
+  // 有網址的列表、圖表與頁籤頁須另外加入導覽
+  const routed = computed(() => ['list', 'chart', 'tabs'].includes(main.kind) && !main.reference)
+
   // 標題加上頁數
   const title = computed(() => `新增頁面（${step.value + 1}/${forms.steps.value.length}）`)
 
@@ -36,7 +39,7 @@
       forms.next()
       return
     }
-    if (!forms.valid.value || saving.value || main.table === null) {
+    if (!forms.valid.value || saving.value) {
       return
     }
     saving.value = true
@@ -63,7 +66,7 @@
           @submit="submit"
         />
 
-        <p v-if="forms.last.value" class="text-body-small text-medium-emphasis">{{ main.kind === 'list' || main.kind === 'chart' ? '建立後立即寫入。入口須在「導覽」中加入。' : '建立後立即寫入。' }}</p>
+        <p v-if="forms.last.value" class="text-body-small text-medium-emphasis">{{ routed ? '建立後立即寫入。入口須在「導覽」中加入。' : '建立後立即寫入。' }}</p>
       </v-card-text>
 
       <v-card-actions>

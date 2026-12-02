@@ -42,6 +42,7 @@ import { parseSchema } from './schema/schemaModel.ts'
 import { applySchemaEdits, codeContext } from './schema/schemaService.ts'
 import { createMockCsv, createTable, deleteTable } from './tables.ts'
 import { readTableSummaries } from './tableSummaries.ts'
+import { readTabCandidates } from './tabPages.ts'
 import { loadTypeScript } from './vueBuild.ts'
 
 interface ServiceOptions {
@@ -242,6 +243,7 @@ export function editorService ({ root }: ServiceOptions): Plugin {
           const body = await json<NewPageRequest>(req)
           return [200, await createPage({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format }, body)]
         },
+        'GET /page/tab-candidates': async () => [200, await readTabCandidates({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format })],
         'POST /page/deletion': async req => {
           const body = await json<{ path: string }>(req)
           return [200, await planPageDeletion({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format }, body.path)]

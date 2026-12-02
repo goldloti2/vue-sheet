@@ -3,6 +3,7 @@ import type { Formatter } from './files.ts'
 import type { TypeScript } from './vueBuild.ts'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { literalText } from '../shared/schema.ts'
 import { readProjectFile, writeProjectFile } from './files.ts'
 import { SchemaEditError } from './schema/schemaEdits.ts'
 
@@ -50,6 +51,16 @@ export function replaceOnce (text: string, pattern: RegExp, replace: (...groups:
     throw new SchemaEditError(`範本中找不到 ${pattern.source}。`)
   }
   return text.replace(pattern, (...groups: string[]) => replace(...groups))
+}
+
+/** 寫入 <route> 的標題 */
+export function titleText (text: string, title: string): string {
+  return replaceOnce(text, /(\{ meta: \{ title: )'[^']*'/, (_all, before) => before + literalText(title))
+}
+
+/** 引用畫面沒有網址，刪除整段 <route>。其他頁面寫入標題 */
+export function routeText (text: string, reference: boolean, title: string): string {
+  return reference ? replaceOnce(text, /^<route[^>]*>[\s\S]*?<\/route>\n+/m, () => '') : titleText(text, title)
 }
 
 export async function readRequired (root: string, filePath: string) {

@@ -1,11 +1,11 @@
 // 由範本新增頁面，立即寫入
 import type { TableSummary } from '../shared/api.ts'
-import type { ChartPageRequest, ChildBlockRequest, ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest, NewPageResult, ViewLayout, ViewSelection } from '../shared/pageFiles.ts'
+import type { ChartPageRequest, ChildBlockRequest, ChildPageRequest, DetailPageRequest, ListLayout, ListPageRequest, NewPageRequest, NewPageResult, TabsPageRequest, ViewLayout, ViewSelection } from '../shared/pageFiles.ts'
 import type { SfcParser } from './childListEdits.ts'
 import type { ProjectTools } from './templates.ts'
 import type { TypeScript } from './vueBuild.ts'
 import { chartError } from '../shared/chartPages.ts'
-import { childPageNameError, detailPageFileOf, LIST_LAYOUTS, pageFileOf, pageFolderOf, pageNameError, VIEW_LAYOUTS, viewError } from '../shared/pageFiles.ts'
+import { childPageNameError, detailPageFileOf, directoryError, LIST_LAYOUTS, pageDirectoryOf, pageFileOf, pageFolderOf, pageNameError, VIEW_LAYOUTS, viewError } from '../shared/pageFiles.ts'
 import { literalText, propertyKeyText } from '../shared/schema.ts'
 import { schemaFileOf } from '../shared/tableFiles.ts'
 import { ACTIONS_REGISTRY_FILE, actionsFileOf, actionsNameOf } from '../shared/tableKeys.ts'
@@ -19,12 +19,16 @@ import { ensureNamedImport, SchemaEditError } from './schema/schemaEdits.ts'
 import { findSchemaNodes, parseSource } from './schema/schemaModel.ts'
 import { readActionNames } from './tableActions.ts'
 import { readTableSummary } from './tableSummaries.ts'
-import { fromTemplate, readRequired, readTemplate, replaceOnce, writeOrFail } from './templates.ts'
+import { createTabsPage } from './tabPages.ts'
+import { fromTemplate, readRequired, readTemplate, replaceOnce, routeText, titleText, writeOrFail } from './templates.ts'
 
 // 一條子表的關聯：父表、子表與子表指向父表的 ref 欄位
 type ChildRelationSpec = Pick<ChildPageRequest, 'table' | 'child' | 'ref'>
 // 一份展開頁的內容
 type ChildPageSpec = Pick<ChildPageRequest, 'table' | 'child' | 'ref' | 'name' | 'title' | 'layout' | 'view'>
+
+// 列出一張表的頁面，頁籤頁以外的種類
+type TablePageRequest = Exclude<NewPageRequest, TabsPageRequest>
 
 // 範本的列表頁與詳細頁用到的動作
 type TemplateAction = 'new' | 'bulkDelete' | 'edit' | 'delete'
@@ -115,15 +119,6 @@ function adjustActions (template: string, layout: ListLayout, table: string, has
   }
   const options = list ? ', { list: { selection, match } }' : ''
   return replaceOnce(text, /const \{.*\} = useActions\(.*\)$/m, () => `const { ${names.join(', ')} } = useActions('${table}'${options})`)
-}
-
-function titleText (text: string, title: string): string {
-  return replaceOnce(text, /(\{ meta: \{ title: )'[^']*'/, (_all, before) => before + literalText(title))
-}
-
-// 引用畫面沒有網址，刪除整段 <route>。其他頁面寫入標題
-function routeText (text: string, reference: boolean, title: string): string {
-  return reference ? replaceOnce(text, /^<route[^>]*>[\s\S]*?<\/route>\n+/m, () => '') : titleText(text, title)
 }
 
 function listPageText (template: string, request: ListPageRequest, has: HasAction): string {
@@ -218,11 +213,11 @@ function relationError (request: ChildRelationSpec, child: TableSummary): string
 }
 
 // 請求的內容不可使用時的原因。可以使用時為 null。summary 為各位置的欄位所屬的表，展開頁為子表
-function requestError (request: NewPageRequest, summary: TableSummary, paths: readonly string[]): string | null {
+function requestError (request: TablePageRequest, summary: TableSummary, paths: readonly string[]): string | null {
   const reference = (request.kind === 'list' || request.kind === 'chart') && request.reference
-  const error = (request.kind === 'child'
+  const error = (reference ? directoryError(request.directory, paths) : null) ?? (request.kind === 'child'
     ? childPageNameError(request.table, request.name, paths)
-    : pageNameError(request.table, request.name, pageFolderOf(request), paths))
+    : pageNameError(pageDirectoryOf(request), request.name, pageFolderOf(request), paths))
   ?? (!reference && request.title === '' ? '請輸入標題。' : null)
   ?? (request.kind === 'child' ? relationError(request, summary) : null)
   if (error !== null) {
@@ -237,7 +232,7 @@ function requestError (request: NewPageRequest, summary: TableSummary, paths: re
   return LIST_LAYOUTS.includes(request.layout) ? viewError(request.layout, request.view, summary) : `沒有版面 ${request.layout}。`
 }
 
-function templateOf (request: NewPageRequest): string {
+function templateOf (request: TablePageRequest): string {
   if (request.kind === 'detail' || request.kind === 'chart') {
     return request.kind
   }
@@ -251,7 +246,7 @@ function childTemplateOf (layout: ListLayout): string {
   return layout === 'card' ? 'child-card-list' : 'child-list'
 }
 
-function pageText (template: string, request: NewPageRequest, has: HasAction): string {
+function pageText (template: string, request: TablePageRequest, has: HasAction): string {
   if (request.kind === 'detail') {
     return detailPageText(template, request, has)
   }
@@ -381,11 +376,14 @@ async function createDetailPage (tools: PageTools, request: DetailPageRequest, t
   }
 }
 
-/** 由列表、詳細頁、展開頁或圖表的範本建立頁面。詳細頁可一併建立子表區塊，展開頁可一併加入表的詳細頁 */
+/** 由列表、詳細頁、展開頁、圖表或頁籤頁的範本建立頁面。詳細頁可一併建立子表區塊，展開頁可一併加入表的詳細頁 */
 export async function createPage (tools: PageTools, input: NewPageRequest): Promise<NewPageResult> {
   const { ts, root } = tools
-  if (!['list', 'detail', 'child', 'chart'].includes(input.kind)) {
+  if (!['list', 'detail', 'child', 'chart', 'tabs'].includes(input.kind)) {
     throw new SchemaEditError(`沒有頁面的種類 ${String((input as { kind: unknown }).kind)}。`)
+  }
+  if (input.kind === 'tabs') {
+    return createTabsPage(tools, input)
   }
   const request = { ...input, title: input.title.trim() }
   // 各位置的欄位與動作屬於列出的表，展開頁為子表
@@ -402,7 +400,7 @@ export async function createPage (tools: PageTools, input: NewPageRequest): Prom
   if (request.kind === 'detail') {
     return createDetailPage(tools, request, text, parent, paths)
   }
-  const file = pageFileOf(request.table, request.name, pageFolderOf(request))
+  const file = pageFileOf(pageDirectoryOf(request), request.name, pageFolderOf(request))
   if (request.kind !== 'child') {
     await writeOrFail(tools, file, text, null)
     return { created: [file], edited: [], notice: null }

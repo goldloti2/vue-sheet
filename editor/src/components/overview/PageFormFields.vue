@@ -2,6 +2,7 @@
   import type { PageForm, PagePart } from '@/composables/usePageForm'
   import { relationKey } from '@/composables/usePageForm'
   import ChartFields from './ChartFields.vue'
+  import TabPagesFields from './TabPagesFields.vue'
   import ViewPositionFields from './ViewPositionFields.vue'
 
   defineProps<{
@@ -27,12 +28,29 @@
       hide-details
       :items="form.tables"
       label="表"
-      :model-value="form.table"
+      :model-value="form.tableChoice"
       variant="outlined"
       @update:model-value="form.selectTable"
     />
 
-    <template v-if="form.summary">
+    <template v-if="form.chosen">
+      <!-- 引用畫面與頁籤頁可選擇現有的資料夾，或輸入新的獨立頁面的資料夾 -->
+      <v-combobox
+        v-if="form.directoryShown"
+        autocomplete="off"
+        class="page-form-fields__code"
+        density="compact"
+        :disabled="disabled"
+        :error-messages="form.directoryMessage ?? undefined"
+        hide-details="auto"
+        :items="form.directoryItems"
+        label="資料夾"
+        :model-value="form.directory"
+        :return-object="false"
+        variant="outlined"
+        @update:model-value="form.selectDirectory"
+      />
+
       <v-text-field
         autocomplete="off"
         class="page-form-fields__code"
@@ -63,10 +81,10 @@
           @update:model-value="form.selectType"
         />
 
-        <!-- 沒有子表或類型為詳細頁、圖表時停用 -->
+        <!-- 沒有子表或類型為詳細頁、圖表、頁籤頁時停用 -->
         <v-checkbox
           density="compact"
-          :disabled="disabled || form.fixed || form.relations.length === 0 || form.type === 'header' || form.type === 'chart'"
+          :disabled="disabled || form.fixed || form.relations.length === 0 || form.type === 'header' || form.type === 'chart' || form.type === 'tabs'"
           hide-details
           label="展開頁"
           :model-value="form.expanded"
@@ -100,7 +118,7 @@
       />
 
       <v-checkbox
-        v-if="form.kind === 'list' || form.kind === 'chart'"
+        v-if="form.kind === 'list' || form.kind === 'chart' || form.kind === 'tabs'"
         density="compact"
         :disabled="disabled"
         hide-details
@@ -121,7 +139,7 @@
     </template>
   </div>
 
-  <div v-else-if="form.summary" class="page-form-fields">
+  <div v-else-if="form.chosen" class="page-form-fields">
     <v-checkbox
       v-if="form.kind === 'detail'"
       density="compact"
@@ -160,6 +178,17 @@
         :summary="form.sketchSummary"
         @update:chart="form.editChart"
       />
+    </template>
+
+    <template v-if="form.kind === 'tabs'">
+      <div class="page-form-fields__section">
+        <span class="page-form-fields__section-label text-body-small text-medium-emphasis">頁籤</span>
+        <v-divider />
+      </div>
+
+      <TabPagesFields :disabled="disabled" :tabs="form.tabs" @update:tabs="form.editTabs" />
+
+      <p v-if="form.contentError" class="text-body-small text-error">{{ form.contentError }}</p>
     </template>
 
     <template v-if="form.blockItems.length > 0">

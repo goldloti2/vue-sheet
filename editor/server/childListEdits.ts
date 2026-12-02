@@ -7,28 +7,28 @@ import { importFromVueBuild } from './vueBuild.ts'
 const CHILD_LIST_MODULE = '@/components/ui/page/ChildList.vue'
 
 // @vue/compiler-dom 的節點種類
-const ELEMENT = 1
+export const ELEMENT = 1
 const ATTRIBUTE = 6
-const DIRECTIVE = 7
+export const DIRECTIVE = 7
 // 元素的 tagType：<template>
-const TEMPLATE_TAG = 3
+export const TEMPLATE_TAG = 3
 
 /** @vue/compiler-sfc，只列出此處用到的部分。位置皆為整個檔案中的位置 */
-interface SourceLocation {
+export interface SourceLocation {
   start: { offset: number }
   end: { offset: number }
   source: string
 }
 
-interface TemplateProp {
+export interface TemplateProp {
   type: number
   name: string
   arg?: { content: string }
-  exp?: { content: string }
+  exp?: { content: string, loc: SourceLocation }
   value?: { content: string }
 }
 
-interface TemplateNode {
+export interface TemplateNode {
   type: number
   loc: SourceLocation
   tag?: string
@@ -65,35 +65,35 @@ export interface ChildListBlock {
 /** 加入後的文字，或無法加入的原因 */
 export type ChildListEdit = { ok: true, text: string } | { ok: false, reason: string }
 
-interface TextEdit {
+export interface TextEdit {
   offset: number
   remove: number
   insert: string
 }
 
-function elementsOf (node: TemplateNode, tag: string): TemplateNode[] {
+export function elementsOf (node: TemplateNode, tag: string): TemplateNode[] {
   const own = node.type === ELEMENT && node.tag === tag ? [node] : []
   return [...own, ...(node.children ?? []).flatMap(child => elementsOf(child, tag))]
 }
 
-function bindingOf (node: TemplateNode, name: string): string | null {
+export function bindingOf (node: TemplateNode, name: string): string | null {
   const prop = node.props?.find(item => item.type === DIRECTIVE && item.name === 'bind' && item.arg?.content === name)
   return prop?.exp?.content ?? null
 }
 
 // <template #default>、<template v-slot:default> 或 <template v-slot>
-function defaultSlotOf (node: TemplateNode): TemplateNode | null {
+export function defaultSlotOf (node: TemplateNode): TemplateNode | null {
   return node.children?.find(child => child.type === ELEMENT && child.tagType === TEMPLATE_TAG
     && child.props?.some(prop => prop.type === DIRECTIVE && prop.name === 'slot' && (prop.arg === undefined || prop.arg.content === 'default'))) ?? null
 }
 
 // 位置所在的那一行的縮排
-function indentAt (text: string, offset: number): string {
+export function indentAt (text: string, offset: number): string {
   const start = text.lastIndexOf('\n', offset - 1) + 1
   return /^[ \t]*/.exec(text.slice(start))![0]
 }
 
-function attributeText (value: string): string {
+export function attributeText (value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 }
 
@@ -238,7 +238,7 @@ export function addChildList (sfc: SfcParser, ts: TypeScript, text: string, bloc
 export type ChildListRemoval = { ok: true, text: string, titles: string[] } | { ok: false }
 
 // 節點與其父節點
-function parentsOf (node: TemplateNode, parent: TemplateNode | null, map: Map<TemplateNode, TemplateNode | null>): Map<TemplateNode, TemplateNode | null> {
+export function parentsOf (node: TemplateNode, parent: TemplateNode | null, map: Map<TemplateNode, TemplateNode | null>): Map<TemplateNode, TemplateNode | null> {
   map.set(node, parent)
   for (const child of node.children ?? []) {
     parentsOf(child, node, map)
@@ -252,11 +252,11 @@ function attributeOf (node: TemplateNode, name: string): string | null {
 }
 
 // 名稱在文字中出現的次數，不含較長的名稱的一部分
-function countName (text: string, name: string): number {
+export function countName (text: string, name: string): number {
   return text.match(new RegExp(String.raw`(?<![\w$-])${name.replaceAll('$', String.raw`\$`)}(?![\w$-])`, 'g'))?.length ?? 0
 }
 
-function identifierCount (ts: TypeScript, source: TS.SourceFile, name: string): number {
+export function identifierCount (ts: TypeScript, source: TS.SourceFile, name: string): number {
   let count = 0
   const visit = (node: TS.Node): void => {
     if (ts.isIdentifier(node) && node.text === name) {
@@ -269,7 +269,7 @@ function identifierCount (ts: TypeScript, source: TS.SourceFile, name: string): 
 }
 
 // 範圍擴大為整行：前後只有空白時，包含行首的縮排與行尾的換行。blank 時，之前的空行或之後的空行一併刪除一行
-function lineRemoval (text: string, start: number, end: number, blank: boolean): TextEdit {
+export function lineRemoval (text: string, start: number, end: number, blank: boolean): TextEdit {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1
   const lineEnd = text.indexOf('\n', end)
   if (lineEnd === -1 || text.slice(lineStart, start).trim() !== '' || text.slice(end, lineEnd).trim() !== '') {
@@ -290,7 +290,7 @@ function lineRemoval (text: string, start: number, end: number, blank: boolean):
 }
 
 // 重疊的刪除範圍合併為一個
-function mergeRemovals (edits: readonly TextEdit[]): TextEdit[] {
+export function mergeRemovals (edits: readonly TextEdit[]): TextEdit[] {
   const merged: TextEdit[] = []
   for (const edit of edits.toSorted((a, b) => a.offset - b.offset)) {
     const last = merged.at(-1)

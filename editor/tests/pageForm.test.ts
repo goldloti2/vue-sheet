@@ -5,7 +5,7 @@ import { reactive, shallowRef } from 'vue'
 import { defaultChart } from '../shared/chartPages'
 import { detailPageFileOf, pageFileOf } from '../shared/pageFiles'
 import { useNewPageForms } from '../src/composables/useNewPageForms'
-import { usePageForm } from '../src/composables/usePageForm'
+import { NO_TABLE, usePageForm } from '../src/composables/usePageForm'
 
 function summaryOf (label: string, columns: TableSummary['columns']): TableSummary {
   return { label, variable: `${label}Schema`, virtual: false, idColumn: null, labelColumn: 'name', searchable: null, columns }
@@ -57,6 +57,80 @@ describe('the two steps of a page', () => {
   })
 })
 
+describe('tab pages', () => {
+  const ORDER = pageFileOf('order', 'index', 'table')
+  const DASHBOARD = 'vue-build/src/pages/dashboard/index.vue'
+  const tab = (page: string | null, name: string) => ({ page, name, named: false })
+
+  it('needs no table', () => {
+    const form = reactive(usePageForm(sourceOf([ORDER, DASHBOARD])))
+    form.selectTable(NO_TABLE)
+
+    expect(form.tableChoice).toBe(NO_TABLE)
+    expect(form.kind).toBe('tabs')
+    expect(form.types.filter(item => !item.props.disabled).map(item => item.value)).toEqual(['tabs'])
+    expect(form.directoryShown).toBe(true)
+    expect(form.directory).toBe('')
+    expect(form.name).toBe('')
+    expect(form.title).toBe('')
+    expect(form.basicValid).toBe(false)
+
+    form.selectDirectory('report')
+    expect(form.name).toBe('index')
+    expect(form.nameHint).toBe('/report')
+    form.editTitle('全部')
+    expect(form.basicValid).toBe(true)
+  })
+
+  it('lists the folders of the tables before the other folders', () => {
+    const form = reactive(usePageForm(sourceOf([ORDER, DASHBOARD])))
+    form.selectTable('line')
+    form.selectType('tabs')
+
+    expect(form.directoryItems.map(item => item.value)).toEqual(['line', 'order', 'note', 'dashboard'])
+    expect(form.directory).toBe('line')
+    expect(form.name).toBe('tabs')
+    expect(form.title).toBe('明細')
+  })
+
+  it('shows the folder for referenced screens only', () => {
+    const form = reactive(usePageForm(sourceOf([ORDER, DASHBOARD])))
+    form.selectTable('order')
+    expect(form.directoryShown).toBe(false)
+
+    form.selectReference(true)
+    expect(form.directoryShown).toBe(true)
+    expect(form.name).toBe('OrderList')
+
+    form.selectDirectory('dashboard')
+    expect(form.nameHint).toBe('dashboard/_ref/OrderList.vue')
+    expect(form.requestOf()).toMatchObject({ kind: 'list', table: 'order', directory: 'dashboard', name: 'OrderList', reference: true })
+
+    form.selectDirectory('Bad')
+    expect(form.directoryMessage).not.toBeNull()
+    expect(form.basicValid).toBe(false)
+  })
+
+  it('checks the tabs on the second step', () => {
+    const form = reactive(usePageForm(sourceOf([ORDER])))
+    form.selectTable(NO_TABLE)
+    form.selectDirectory('report')
+    form.editTitle('全部')
+    expect(form.contentError).toContain('頁面')
+
+    form.editTabs([tab(ORDER, '訂單'), tab('vue-build/src/pages/note/index.vue', '備註')])
+    expect(form.valid).toBe(true)
+    expect(form.requestOf()).toEqual({
+      kind: 'tabs',
+      directory: 'report',
+      name: 'index',
+      title: '全部',
+      reference: false,
+      tabs: [{ page: ORDER, name: '訂單' }, { page: 'vue-build/src/pages/note/index.vue', name: '備註' }],
+    })
+  })
+})
+
 describe('chart pages', () => {
   function chartForm (paths: string[] = []) {
     const source = sourceOf(paths, [column('qty', 'number')])
@@ -74,7 +148,7 @@ describe('chart pages', () => {
     expect(form.title).toBe('明細')
     expect(form.showSketch).toBe(false)
     expect(form.valid).toBe(true)
-    expect(form.requestOf()).toEqual({ table: 'line', name: 'chart', kind: 'chart', reference: false, title: '明細', chart: defaultChart(summary) })
+    expect(form.requestOf()).toEqual({ table: 'line', name: 'chart', kind: 'chart', reference: false, directory: 'line', title: '明細', chart: defaultChart(summary) })
   })
 
   it('names a referenced chart after the table', () => {
@@ -129,7 +203,7 @@ describe('usePageForm', () => {
     expect(form.name).toBe('index')
     expect(form.title).toBe('訂單')
     expect(form.view).toEqual({ title: 'name' })
-    expect(form.requestOf()).toEqual({ table: 'order', name: 'index', kind: 'list', reference: false, title: '訂單', layout: 'list', view: { title: 'name' } })
+    expect(form.requestOf()).toEqual({ table: 'order', name: 'index', kind: 'list', reference: false, directory: 'order', title: '訂單', layout: 'list', view: { title: 'name' } })
   })
 
   it('changes the name and the title for a detail page and keeps an edited title', () => {

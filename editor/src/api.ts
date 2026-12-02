@@ -10,6 +10,7 @@ import type { PreviewDraft, PreviewSource, PreviewStatus } from '../shared/previ
 import type { RegistryEditRequest, RegistryEditResult, RegistryModel } from '../shared/registry'
 import type { CodeContext, CodeContextRequest, KeyRenameRequest, KeyRenameResult, SchemaEditRequest, SchemaEditResult, SchemaModel, SchemaTypes } from '../shared/schema'
 import type { DeleteTableResult, MockTablesEditRequest, MockTablesEditResult, MockTablesModel, NewTableRequest, NewTableResult } from '../shared/tableFiles'
+import type { TabCandidate } from '../shared/tabPages'
 import type { CodeCompletions, CodeDiagnostic, CodeRequest, CompletionRequest } from '../shared/typescript'
 
 async function request<T> (url: string, init?: RequestInit): Promise<T> {
@@ -90,6 +91,10 @@ export function createTable (body: NewTableRequest): Promise<NewTableResult> {
 
 export function createPage (body: NewPageRequest): Promise<NewPageResult> {
   return postJson('/api/page/create', body)
+}
+
+export function fetchTabCandidates (): Promise<TabCandidate[]> {
+  return request('/api/page/tab-candidates')
 }
 
 export function planPageDeletion (path: string): Promise<PageDeletion> {

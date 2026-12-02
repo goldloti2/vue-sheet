@@ -43,7 +43,7 @@ const read = (file: string) => readFile(path.join(root, file), 'utf8')
 const PAGE = 'vue-build/src/pages/order/index.vue'
 
 async function create (overrides: Partial<ListPageRequest> = {}): Promise<string> {
-  const { created } = await createPage(tools, { kind: 'list', table: 'order', name: 'index', reference: false, title: '訂單', layout: 'list', view: { title: 'title' }, ...overrides })
+  const { created } = await createPage(tools, { kind: 'list', table: 'order', directory: 'order', name: 'index', reference: false, title: '訂單', layout: 'list', view: { title: 'title' }, ...overrides })
   return read(created[0]!)
 }
 
@@ -107,7 +107,7 @@ describe('createPage', () => {
   })
 
   it('writes the file name and escapes the title', async () => {
-    const { created } = await createPage(tools, { kind: 'list', table: 'order', name: 'byMonth', reference: false, title: ' 訂單\'$& ', layout: 'list', view: { title: 'title' } })
+    const { created } = await createPage(tools, { kind: 'list', table: 'order', directory: 'order', name: 'byMonth', reference: false, title: ' 訂單\'$& ', layout: 'list', view: { title: 'title' } })
 
     expect(created).toEqual(['vue-build/src/pages/order/byMonth.vue'])
     expect(await read(created[0]!)).toContain(String.raw`{ meta: { title: '訂單\'$&' } }`)
@@ -117,7 +117,7 @@ describe('createPage', () => {
 describe('referenced screens', () => {
   it.each<ListLayout>(['list', 'profile', 'gallery', 'card'])('writes %s to _ref/ without the route block', async layout => {
     const view = { [layout === 'card' ? 'header.title' : 'title']: 'title' }
-    const { created } = await createPage(tools, { kind: 'list', table: 'order', name: 'OrderList', reference: true, title: '', layout, view })
+    const { created } = await createPage(tools, { kind: 'list', table: 'order', directory: 'order', name: 'OrderList', reference: true, title: '', layout, view })
     const text = await read(created[0]!)
     const page = await create({ name: 'byMonth', layout, view })
 
@@ -130,7 +130,7 @@ describe('referenced screens', () => {
   it('keeps the missing actions out', async () => {
     await putActions('')
 
-    const text = await read((await createPage(tools, { kind: 'list', table: 'order', name: 'OrderList', reference: true, title: '', layout: 'list', view: { title: 'title' } })).created[0]!)
+    const text = await read((await createPage(tools, { kind: 'list', table: 'order', directory: 'order', name: 'OrderList', reference: true, title: '', layout: 'list', view: { title: 'title' } })).created[0]!)
 
     expect(text).not.toContain('useActions')
     expect(text).not.toContain(':fab')
@@ -545,7 +545,7 @@ describe('chart pages', () => {
     ({ type: 'bar', group: group('status'), series: null, x: null, y: null, r: null, values: [value()], stacked: false, horizontal: false, colors: [], ...patch })
 
   async function createChart (overrides: Partial<ChartPageRequest> = {}): Promise<string> {
-    const { created } = await createPage(tools, { kind: 'chart', table: 'order', name: 'chart', reference: false, title: '訂單圖表', chart: chart(), ...overrides })
+    const { created } = await createPage(tools, { kind: 'chart', table: 'order', directory: 'order', name: 'chart', reference: false, title: '訂單圖表', chart: chart(), ...overrides })
     return read(created[0]!)
   }
 
@@ -605,7 +605,7 @@ describe('chart pages', () => {
   })
 
   it('writes a referenced chart without a route', async () => {
-    const { created } = await createPage(tools, { kind: 'chart', table: 'order', name: 'OrderChart', reference: true, title: '', chart: chart() })
+    const { created } = await createPage(tools, { kind: 'chart', table: 'order', directory: 'order', name: 'OrderChart', reference: true, title: '', chart: chart() })
 
     expect(created).toEqual(['vue-build/src/pages/order/_ref/OrderChart.vue'])
     expect(await read(created[0]!)).not.toContain('<route')

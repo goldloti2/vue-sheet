@@ -1,6 +1,7 @@
 import type { TableSummary } from '../../shared/api'
 import type { ChartSpec } from '../../shared/chartPages'
 import type { ChildBlockRequest, ChildRelation, ListLayout, NewPageRequest, PageFolder, PageKind, ViewLayout, ViewSelection } from '../../shared/pageFiles'
+import type { TabInput } from '../../shared/tabPages'
 import type { UnwrapNestedRefs } from 'vue'
 import { computed, shallowRef } from 'vue'
 import { chartError, defaultChart } from '../../shared/chartPages'
@@ -14,11 +15,14 @@ import {
   defaultPageTitle,
   defaultView,
   detailPageFileOf,
+  directoryError,
   pageFileOf,
   pageNameError,
+  standaloneDirectories,
   VIEW_LAYOUTS,
   viewError,
 } from '../../shared/pageFiles'
+import { MIN_TABS, tabsError } from '../../shared/tabPages'
 
 /** 頁面的表單讀取的專案狀態，通常為檔案的 store */
 export interface PageFormSource {
@@ -45,10 +49,18 @@ export interface ChildBlockItem {
   existing: boolean
 }
 
-/** 類型的選單的值：列表與展開頁的版面、詳細頁（header），或圖表 */
-export type PageType = ViewLayout | 'chart'
+/** 類型的選單的值：列表與展開頁的版面、詳細頁（header）、圖表或頁籤頁 */
+export type PageType = ViewLayout | 'chart' | 'tabs'
 
-/** 一個頁面的兩頁：basic 為表、檔名與標題，content 為示意圖或圖表 */
+/** 頁籤頁的一個頁籤。named 為使用者修改過名稱，之後名稱不再跟隨所選的頁面 */
+export interface TabRow extends TabInput {
+  named: boolean
+}
+
+/** 「表」的選單中「（不屬於任何表）」的值 */
+export const NO_TABLE = '$none'
+
+/** 一個頁面的兩頁：basic 為表、檔名與標題，content 為示意圖、圖表或頁籤 */
 export type PagePart = 'basic' | 'content'
 
 /** 以 reactive 包裝的表單，交給 PageFormFields */
@@ -59,12 +71,21 @@ export function relationKey (item: ChildRelation): string {
   return `${item.child}.${item.ref}`
 }
 
+// 頁籤頁的預設：兩個空白的頁籤
+function emptyTabs (): TabRow[] {
+  return Array.from({ length: MIN_TABS }, () => ({ page: null, name: '', named: false }))
+}
+
 // 新增一個頁面的表單：所選的表、類型與各欄位，以及切換時的預設值
 export function usePageForm (source: PageFormSource, options: PageFormOptions = {}) {
   const type = shallowRef<PageType>('list')
   // 是否為子表的展開頁
   const expanded = shallowRef(false)
   const table = shallowRef<string | null>(null)
+  // 選擇了「（不屬於任何表）」，只能新增頁籤頁
+  const standalone = shallowRef(false)
+  // 引用畫面與頁籤頁所在的資料夾
+  const directory = shallowRef('')
   const name = shallowRef('')
   const reference = shallowRef(false)
   const title = shallowRef('')
@@ -81,12 +102,16 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
   const checkedBlocks = shallowRef<readonly string[]>([])
   // 圖表的設定。選取表之前為 null
   const chart = shallowRef<ChartSpec | null>(null)
+  // 頁籤頁的各頁籤
+  const tabs = shallowRef<readonly TabRow[]>(emptyTabs())
 
   // 固定的展開頁改為其預設值
   function reset (): void {
     type.value = 'list'
     expanded.value = false
     table.value = null
+    standalone.value = false
+    directory.value = ''
     name.value = ''
     reference.value = false
     title.value = ''
@@ -97,28 +122,41 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     view.value = {}
     checkedBlocks.value = []
     chart.value = null
+    tabs.value = emptyTabs()
     if (options.fixed) {
       table.value = options.fixed.table
+      directory.value = options.fixed.table
       expanded.value = true
       relation.value = options.fixed.relation
-      applyNameDefaults(options.fixed.table)
+      applyNameDefaults()
       resetView()
     }
   }
 
-  const tables = computed(() => source.tableOrder.filter(key => source.tables[key]).map(key => ({
-    value: key,
-    title: source.tables[key]!.label ?? key,
-    props: { subtitle: key },
-  })))
+  const tables = computed(() => [
+    ...source.tableOrder.filter(key => source.tables[key]).map(key => ({
+      value: key,
+      title: source.tables[key]!.label ?? key,
+      props: { subtitle: key },
+    })),
+    { value: NO_TABLE, title: '（不屬於任何表）', props: { subtitle: '只能新增頁籤頁' } },
+  ])
+  // 「表」的選單的值
+  const tableChoice = computed(() => standalone.value ? NO_TABLE : table.value)
+  // 已選擇表或「（不屬於任何表）」
+  const chosen = computed(() => table.value !== null || standalone.value)
   const summary = computed(() => table.value === null ? null : source.tables[table.value] ?? null)
 
   // 指向所選的表的 ref 欄位。沒有時「展開頁」停用
   const relations = computed(() => table.value === null ? [] : childRelationsOf(table.value, source.tables, source.tableOrder))
   const relationItems = computed(() => relations.value.map(item => ({ value: relationKey(item), title: item.title })))
-  // 展開頁沒有詳細頁與圖表的類型
-  const types = computed(() => [...Object.entries(VIEW_LAYOUTS).map(([value, { title }]) => ({ value, title })), { value: 'chart', title: 'chart' }]
-    .map(item => ({ ...item, props: { disabled: expanded.value && (item.value === 'header' || item.value === 'chart') } })))
+  // 展開頁沒有詳細頁、圖表與頁籤頁的類型。不屬於任何表時只有頁籤頁
+  const NOT_EXPANDED: ReadonlySet<string> = new Set(['header', 'chart', 'tabs'])
+  const types = computed(() => [...Object.entries(VIEW_LAYOUTS).map(([value, { title }]) => ({ value, title })), { value: 'chart', title: 'chart' }, { value: 'tabs', title: 'tabs' }]
+    .map(item => ({
+      ...item,
+      props: { disabled: standalone.value ? item.value !== 'tabs' : expanded.value && NOT_EXPANDED.has(item.value) },
+    })))
 
   const kind = computed<PageKind>(() => {
     if (expanded.value) {
@@ -127,19 +165,32 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     if (type.value === 'header') {
       return 'detail'
     }
-    return type.value === 'chart' ? 'chart' : 'list'
+    return type.value === 'chart' || type.value === 'tabs' ? type.value : 'list'
   })
   const folder = computed<PageFolder>(() => {
-    if (kind.value !== 'list' && kind.value !== 'chart') {
+    if (kind.value === 'detail' || kind.value === 'child') {
       return 'row'
     }
     return reference.value ? 'reference' : 'table'
   })
-  // 示意圖的版面。圖表沒有示意圖
-  const viewLayout = computed<ViewLayout | null>(() => type.value === 'chart' ? null : type.value)
+  // 引用畫面與頁籤頁可選擇資料夾，其他頁面位於表的資料夾
+  const directoryShown = computed(() => kind.value === 'tabs' || (folder.value === 'reference' && kind.value !== 'detail'))
+  // 新頁面所在的資料夾
+  const pageDirectory = computed(() => directoryShown.value ? directory.value : table.value ?? '')
+  // 資料夾的選單：所選的表、其他表，再為現有的獨立頁面的資料夾
+  const directoryItems = computed(() => {
+    const keys = source.tableOrder.filter(key => source.tables[key])
+    const ordered = table.value === null ? keys : [table.value, ...keys.filter(key => key !== table.value)]
+    return [
+      ...ordered.map(key => ({ value: key, title: key, props: { subtitle: `表：${source.tables[key]?.label ?? key}` } })),
+      ...standaloneDirectories(source.paths, keys).map(key => ({ value: key, title: key, props: { subtitle: '獨立頁面' } })),
+    ]
+  })
+  // 示意圖的版面。圖表與頁籤頁沒有示意圖
+  const viewLayout = computed<ViewLayout | null>(() => type.value === 'chart' || type.value === 'tabs' ? null : type.value)
   // 示意圖的欄位所屬的表。展開頁為子表
   const sketchSummary = computed(() => kind.value === 'child' ? (relation.value ? source.tables[relation.value.child] ?? null : null) : summary.value)
-  const showSketch = computed(() => kind.value !== 'chart' && (kind.value !== 'detail' || hasHeader.value))
+  const showSketch = computed(() => viewLayout.value !== null && (kind.value !== 'detail' || hasHeader.value))
   const hasDetail = computed(() => table.value !== null && source.paths.includes(detailPageFileOf(table.value)))
   const fixed = options.fixed !== undefined
 
@@ -161,9 +212,20 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
       : checkedBlocks.value.filter(item => item !== key)
   }
 
+  // 檔名改為目前的資料夾與類型的預設值。引用畫面以表名為字首，不屬於任何表時以資料夾為字首
+  function applyNameDefault (): void {
+    const dir = pageDirectory.value
+    const base = table.value ?? dir
+    const tableFolder = source.tables[dir] !== undefined
+    name.value = dir === '' || directoryError(dir, source.paths) !== null
+      ? ''
+      : defaultPageName(dir, folder.value, source.paths, kind.value === 'chart' || kind.value === 'tabs' ? kind.value : 'list', base, tableFolder)
+  }
+
   // 檔名與未修改過的標題改為目前的表與類型的預設值。展開頁以子表為準，已用於其他頁面的檔名不作為預設值
-  function applyNameDefaults (key: string): void {
-    if (kind.value === 'child') {
+  function applyNameDefaults (): void {
+    const key = table.value
+    if (kind.value === 'child' && key !== null) {
       const child = relation.value?.child
       const value = child === undefined ? '' : defaultChildPageName(key, child, source.paths)
       name.value = options.takenNames?.().includes(value) ? '' : value
@@ -172,9 +234,9 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
       }
       return
     }
-    name.value = defaultPageName(key, folder.value, source.paths, kind.value === 'chart')
+    applyNameDefault()
     if (!titleEdited.value) {
-      title.value = defaultPageTitle(kind.value, summary.value?.label ?? key)
+      title.value = key === null ? '' : defaultPageTitle(kind.value, summary.value?.label ?? key)
     }
   }
 
@@ -183,16 +245,30 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     view.value = sketchSummary.value && viewLayout.value ? defaultView(viewLayout.value, sketchSummary.value) : {}
   }
 
-  // 換表時，檔名、標題、各位置與圖表改為此表的預設值，並清除子表區塊的勾選。新的表沒有子表時，取消展開頁
+  // 換表時，資料夾、檔名、標題、各位置與圖表改為此表的預設值，並清除子表區塊的勾選。新的表沒有子表時，取消展開頁。不屬於任何表時只能新增頁籤頁
   function selectTable (key: string): void {
-    table.value = key
     checkedBlocks.value = []
+    if (key === NO_TABLE) {
+      standalone.value = true
+      table.value = null
+      directory.value = ''
+      type.value = 'tabs'
+      expanded.value = false
+      relation.value = null
+      chart.value = null
+      applyNameDefaults()
+      resetView()
+      return
+    }
+    standalone.value = false
+    table.value = key
+    directory.value = key
     chart.value = source.tables[key] ? defaultChart(source.tables[key]) : null
     relation.value = relations.value[0] ?? null
     if (relation.value === null) {
       expanded.value = false
     }
-    applyNameDefaults(key)
+    applyNameDefaults()
     resetView()
   }
 
@@ -200,14 +276,14 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
   function selectType (value: PageType): void {
     const before = kind.value
     type.value = value
-    if (table.value === null) {
+    if (!chosen.value) {
       return
     }
     if (kind.value !== before) {
       checkedBlocks.value = []
-      applyNameDefaults(table.value)
+      applyNameDefaults()
     }
-    if (sketchSummary.value && value !== 'chart') {
+    if (sketchSummary.value && value !== 'chart' && value !== 'tabs') {
       view.value = changeLayout(view.value, value, sketchSummary.value)
     }
   }
@@ -219,7 +295,7 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
       return
     }
     relation.value ??= relations.value[0] ?? null
-    applyNameDefaults(table.value)
+    applyNameDefaults()
     resetView()
   }
 
@@ -227,7 +303,7 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
   function selectRelation (value: string): void {
     relation.value = relations.value.find(item => relationKey(item) === value) ?? null
     if (table.value !== null) {
-      applyNameDefaults(table.value)
+      applyNameDefaults()
     }
     resetView()
   }
@@ -244,6 +320,16 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     chart.value = value
   }
 
+  function editTabs (value: readonly TabRow[]): void {
+    tabs.value = value
+  }
+
+  // 換資料夾時，檔名改為預設值
+  function selectDirectory (value: string | null): void {
+    directory.value = value?.trim() ?? ''
+    applyNameDefault()
+  }
+
   function editTitle (value: string): void {
     title.value = value
     titleEdited.value = true
@@ -252,8 +338,8 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
   // 切換時檔名改為該情況的預設值
   function selectReference (value: boolean | null): void {
     reference.value = value === true
-    if (table.value !== null) {
-      name.value = defaultPageName(table.value, folder.value, source.paths, kind.value === 'chart')
+    if (chosen.value) {
+      applyNameDefault()
     }
   }
 
@@ -265,48 +351,73 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     insert.value = value === true
   }
 
+  // 輸入中的資料夾為空白時不顯示錯誤，第一頁的「下一頁」停用
+  const directoryProblem = computed(() => directoryShown.value && !options.paused?.() ? directoryError(directory.value, source.paths) : null)
+  const directoryMessage = computed(() => directory.value === '' ? null : directoryProblem.value)
   const nameError = computed(() => {
-    if (table.value === null || name.value === '' || options.paused?.()) {
+    if (!chosen.value || name.value === '' || directoryProblem.value !== null || options.paused?.()) {
       return null
     }
     if (options.takenNames?.().includes(name.value)) {
       return '同一次新增中的其他頁面已使用此檔名。'
     }
     return kind.value === 'child'
-      ? childPageNameError(table.value, name.value, source.paths)
-      : pageNameError(table.value, name.value, folder.value, source.paths)
+      ? childPageNameError(table.value!, name.value, source.paths)
+      : pageNameError(pageDirectory.value, name.value, folder.value, source.paths)
   })
   // 沒有錯誤時，於檔名下方顯示網址。引用畫面沒有網址，改為顯示路徑
   const nameHint = computed(() => {
-    if (table.value === null || name.value === '' || nameError.value !== null) {
+    if (!chosen.value || name.value === '' || directoryProblem.value !== null || nameError.value !== null) {
       return ''
     }
     if (folder.value === 'row') {
       return `/${table.value}/:id${name.value === 'index' ? '' : `/${name.value}`}`
     }
-    return reference.value ? `_ref/${name.value}.vue` : routeOfPage(pageFileOf(table.value, name.value, 'table')) ?? ''
+    return reference.value ? `${pageDirectory.value}/_ref/${name.value}.vue` : routeOfPage(pageFileOf(pageDirectory.value, name.value, 'table')) ?? ''
   })
-  // 第一頁：表、子表、檔名與標題
-  const basicValid = computed(() => summary.value !== null
-    && sketchSummary.value !== null
+  // 第一頁：表、子表、資料夾、檔名與標題
+  const basicValid = computed(() => chosen.value
+    && (kind.value === 'tabs' || (summary.value !== null && sketchSummary.value !== null))
+    && directoryProblem.value === null
     && name.value !== ''
     && nameError.value === null
     && (folder.value === 'reference' || title.value.trim() !== ''))
-  // 第二頁：示意圖的各位置或圖表
-  const contentValid = computed(() => sketchSummary.value !== null
-    && (!showSketch.value || viewLayout.value === null || viewError(viewLayout.value, view.value, sketchSummary.value) === null)
-    && (kind.value !== 'chart' || (chart.value !== null && chartError(chart.value, sketchSummary.value) === null)))
+  // 第二頁的問題：頁籤，或示意圖的各位置與圖表
+  const contentError = computed(() => {
+    if (kind.value === 'tabs') {
+      return tabsError(tabs.value)
+    }
+    if (sketchSummary.value === null) {
+      return '請選擇表。'
+    }
+    if (showSketch.value && viewLayout.value !== null) {
+      return viewError(viewLayout.value, view.value, sketchSummary.value)
+    }
+    return kind.value === 'chart' ? (chart.value === null ? '請選擇表。' : chartError(chart.value, sketchSummary.value)) : null
+  })
+  // 第二頁：示意圖的各位置、圖表或頁籤
+  const contentValid = computed(() => contentError.value === null)
   const valid = computed(() => basicValid.value && contentValid.value)
 
-  /** 送出的請求。須先選擇表。children 為詳細頁的子表區塊 */
+  /** 送出的請求。須先選擇表或「（不屬於任何表）」。children 為詳細頁的子表區塊 */
   function requestOf (children: ChildBlockRequest[] = []): NewPageRequest {
-    const base = { table: table.value!, name: name.value }
     const value = type.value
+    if (value === 'tabs') {
+      return {
+        kind: 'tabs',
+        directory: pageDirectory.value,
+        name: name.value,
+        title: reference.value ? '' : title.value.trim(),
+        reference: reference.value,
+        tabs: tabs.value.map(tab => ({ page: tab.page!, name: tab.name.trim() })),
+      }
+    }
+    const base = { table: table.value!, name: name.value }
     if (value === 'header') {
       return { ...base, kind: 'detail', title: title.value.trim(), header: hasHeader.value ? view.value : null, children }
     }
     if (value === 'chart') {
-      return { ...base, kind: 'chart', reference: reference.value, title: reference.value ? '' : title.value.trim(), chart: chart.value! }
+      return { ...base, kind: 'chart', reference: reference.value, directory: pageDirectory.value, title: reference.value ? '' : title.value.trim(), chart: chart.value! }
     }
     if (expanded.value) {
       const { child, ref } = relation.value!
@@ -316,6 +427,7 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
       ...base,
       kind: 'list',
       reference: reference.value,
+      directory: pageDirectory.value,
       title: reference.value ? '' : title.value.trim(),
       layout: value,
       view: view.value,
@@ -332,6 +444,8 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     type,
     expanded,
     table,
+    standalone,
+    directory,
     name,
     reference,
     title,
@@ -340,14 +454,21 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     insert,
     view,
     chart,
+    tabs,
     viewLayout,
     tables,
+    tableChoice,
+    chosen,
     summary,
     relations,
     relationItems,
     types,
     kind,
     folder,
+    directoryShown,
+    pageDirectory,
+    directoryItems,
+    directoryMessage,
     sketchSummary,
     showSketch,
     hasDetail,
@@ -357,6 +478,7 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     nameError,
     nameHint,
     basicValid,
+    contentError,
     contentValid,
     valid,
     reset,
@@ -368,6 +490,8 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     editName,
     editView,
     editChart,
+    editTabs,
+    selectDirectory,
     editTitle,
     selectReference,
     selectHeader,

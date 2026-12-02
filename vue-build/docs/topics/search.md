@@ -87,7 +87,7 @@
 - `match` 位於篩選與搜尋之前，各頁籤只比對各自的部分
 - FAB 屬於列表，新增時預設的狀態取自 `match`
 - 同一個列表放入儀表板時不傳入狀態，即列出整張表
-- 範本見 `template/pages/tab-list.vue` 與 `template/pages/_ref/list.vue`
+- 範本見 `template/pages/tab-list.vue`。各頁籤的列表見 `template/pages/_ref/list.vue`，以 card 呈現時見 `_ref/card-list.vue`
 
 **拆出的列表以 props 接收條件**，同一個元件可用於不同頁面，例如另一頁只列出某一種狀態。常用且意義固定的條件，定為專屬的 prop（例如 `status`）。須接受其他條件時，另外提供通用的 `match` prop，於元件內與專屬的條件合併。
 

@@ -84,7 +84,7 @@ const { rows, loading, error, selection, match } = useListPage('__table__', {
 
 **頁籤**：
 - 將列表拆成只供引用的元件（`_ref/`），每個頁籤放一個，各自以 `useListPage` 的 `match` 只保留該頁籤的列
-- 搜尋、篩選與排序由 `TabPage` 統一登記，並跨頁籤共用（見 [search.md](../../topics/search.md#同一頁面中的多張表)）。範本為 `template/pages/tab-list.vue` 與 `template/pages/_ref/list.vue`
+- 搜尋、篩選與排序由 `TabPage` 統一登記，並跨頁籤共用（見 [search.md](../../topics/search.md#同一頁面中的多張表)）。範本為 `template/pages/tab-list.vue`，各頁籤的列表為 `template/pages/_ref/list.vue` 或 `_ref/card-list.vue`
 - 每個頁籤各有一個 `ListPage`，各自計算 FAB、多選與列表順序。FAB 只有目前頁籤的那一份生效，依 `TabPanel` 的訊號判斷。列表順序由被點擊的那個頁籤發布
 - 發布的順序與畫面上的先後一致，分組時為分組由上往下的順序
 

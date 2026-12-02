@@ -1,6 +1,6 @@
-<!-- 選用：複製到 src/pages/__table__/_ref/__Table__List.vue
-     只供其他頁面引用的列表（_ref/ 不產生路由），用於 TabPage 的頁籤（見 tab-list.vue）、dashboard 的面板或其他頁面。
-     以 props 傳入條件，同一個元件可用於不同頁面。說明見 docs/topics/search.md 的「同一頁面中的多張表」 -->
+<!-- 選用：tab-list.vue 的各頁籤使用的列表，複製到 src/pages/__table__/_ref/__Table__List.vue（_ref/ 不產生路由）
+     以 select 欄位的值篩選。以 props 傳入條件，說明見 docs/topics/search.md 的「同一頁面中的多張表」。
+     以 card 呈現時見 _ref/card-list.vue -->
 <script lang="ts" setup>
   import type { RowOf } from '@/schema/types'
   import ListPage from '@/components/ui/page/ListPage.vue'

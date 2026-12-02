@@ -1,5 +1,5 @@
 <!-- 選用：同時顯示多個面板的總覽頁，複製到 src/pages/dashboard/index.vue（資料夾名稱即路由，可自訂）→ /dashboard
-     __parent__ 為父表，__table__ 為子表，__ref__ 為子表指向父表的 ref 欄位的 key。兩張表各需一份 _ref/list.vue，父表另需 detail.vue
+     __parent__ 為父表，__table__ 為子表，__ref__ 為子表指向父表的 ref 欄位的 key。兩張表各需一個引用畫面，由 list.vue 或 card-list.vue 複製到各表的 _ref/ 並刪除 <route>，父表另需 detail.vue
      最後一個面板以 TabPage 放兩張表的列表，各頁籤以 DashboardPanel 的 tabs 各自接線
      排版見 docs/design/dashboard.md，互動與各面板的行為見 docs/components/panel/DashboardPage.md 與 DashboardPanel.md -->
 <route lang="json5">

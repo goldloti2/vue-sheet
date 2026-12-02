@@ -21,7 +21,7 @@
 | 佔位字串 | 換成 | 例子 | 使用的範本 |
 | --- | --- | --- | --- |
 | `__table__` | 表的代稱（`schemas` 的 key、路由路徑、檔名） | `order` | 全部 |
-| `__Table__` | 該表的 PascalCase 前綴（型別、函數名稱） | `Order` | `table/` 中的範本、`tab-list.vue`、`tab-pages.vue`、`_ref/list.vue`、`dashboard.vue` |
+| `__Table__` | 該表的 PascalCase 前綴（型別、函數名稱） | `Order` | `table/` 中的範本、`tab-list.vue`、`tab-pages.vue`、`_ref/list.vue`、`_ref/card-list.vue`、`dashboard.vue` |
 | `__parent__` | 父表的代稱 | `customer` | `child-list.vue`、`child-card-list.vue`、`dashboard.vue` |
 | `__Parent__` | 父表的 PascalCase 前綴 | `Customer` | `dashboard.vue` |
 | `__ref__` | 子表指向父表的 ref 欄位的 key | `buyer` | `child-list.vue`、`child-card-list.vue`、`dashboard.vue` |
@@ -53,15 +53,16 @@
 | --- | --- | --- |
 | `table/schema.ts` | `src/schema/tables/__table__.ts` | 欄位定義、排序、顯示順序 |
 | `table/use__Table__Actions.ts` | `src/composables/actions/use__Table__Actions.ts` | 該表的新增、編輯、刪除等動作 |
-| `pages/list.vue` | `src/pages/__table__/index.vue` | 列表頁 → `/__table__`。以 `item` 選擇版面：`list`（deck）、`profile` 或 `gallery` |
-| `pages/card-list.vue` | `src/pages/__table__/index.vue` | **選用**：以 card 呈現的列表頁 |
-| `pages/tab-list.vue` | `src/pages/__table__/index.vue` | **選用**：依 select 欄位（範本為 `status`）分頁籤的列表頁，各頁籤放 `_ref/list.vue` |
+| `pages/list.vue` | `src/pages/__table__/index.vue` | 列表頁 → `/__table__`。<br>・以 `item` 選擇版面：`list`（deck）、`profile` 或 `gallery`<br>・也可改為 `_ref/` 中的引用畫面，刪除 `<route>`，置於 dashboard 的面板或頁籤頁的頁籤 |
+| `pages/card-list.vue` | `src/pages/__table__/index.vue` | **選用**：以 card 呈現的列表頁。<br>・也可改為 `_ref/` 中的引用畫面，刪除 `<route>`，置於 dashboard 的面板或頁籤頁的頁籤 |
+| `pages/tab-list.vue` | `src/pages/__table__/index.vue` | **選用**：依 select 欄位（範本為 `status`）分頁籤的列表頁，各頁籤放 `_ref/list.vue` 或 `_ref/card-list.vue` |
 | `pages/tab-pages.vue` | `src/pages/__table__/檔名.vue`，或獨立頁面的資料夾 | **選用**：各頁籤為一個現有的頁面或引用畫面的頁籤頁。<br>・範本為同一張表的引用列表與圖表兩個頁籤<br>・各頁籤的元素各自以 `v-if` 比對頁籤，不使用 `v-else` |
-| `pages/_ref/list.vue` | `src/pages/__table__/_ref/__Table__List.vue` | **選用**：只供其他頁面引用的列表，不產生路由。以 `status` 或 `match` 傳入條件，供 `tab-list.vue`、dashboard 或其他頁面使用 |
+| `pages/_ref/list.vue` | `src/pages/__table__/_ref/__Table__List.vue` | **選用**：`tab-list.vue` 的各頁籤使用的列表，不產生路由。以 `status` 或 `match` 傳入條件 |
+| `pages/_ref/card-list.vue` | `src/pages/__table__/_ref/__Table__List.vue` | **選用**：以 card 呈現的 `_ref/list.vue` |
 | `pages/detail.vue` | `src/pages/__table__/[id]/index.vue` | 詳細頁 → `/__table__/:id` |
 | `pages/child-list.vue` | `src/pages/__parent__/[id]/__table__.vue` | **選用**：子表的展開頁 → `/__parent__/:id/__table__`，同時供父表的詳細頁導入為子表區塊（見 [ChildList.md](../docs/components/page/ChildList.md)）。一條父子關聯一個檔案 |
 | `pages/child-card-list.vue` | `src/pages/__parent__/[id]/__table__.vue` | **選用**：以 card 呈現的子表展開頁 |
-| `pages/dashboard.vue` | `src/pages/dashboard/index.vue`（資料夾名稱可自訂，不可與表的代稱相同） | **選用**：同時顯示多個面板的總覽頁 → `/dashboard`。<br>・範本為父表列表、父表詳細、子表列表與頁籤面板四個面板，並以 `useDashboardLinks()` 接線<br>・頁籤面板以 `TabPage` 放兩張表的列表，各頁籤以 `DashboardPanel` 的 `tabs` 各自接線<br>・列表使用各表的 `_ref/list.vue`<br>・須加入底部導覽列或側邊欄時，另外加至 `src/config/navigation.ts` |
+| `pages/dashboard.vue` | `src/pages/dashboard/index.vue`（資料夾名稱可自訂，不可與表的代稱相同） | **選用**：同時顯示多個面板的總覽頁 → `/dashboard`。<br>・範本為父表列表、父表詳細、子表列表與頁籤面板四個面板，並以 `useDashboardLinks()` 接線<br>・頁籤面板以 `TabPage` 放兩張表的列表，各頁籤以 `DashboardPanel` 的 `tabs` 各自接線<br>・列表為各表的引用畫面，由 `list.vue` 或 `card-list.vue` 複製<br>・須加入底部導覽列或側邊欄時，另外加至 `src/config/navigation.ts` |
 | `pages/chart.vue` | `src/pages/__table__/chart.vue`（檔名可自訂） | **選用**：一張圖表的頁面 → `/__table__/chart`。<br>・範本為各狀態的列數與金額的總和，長條加折線<br>・也可改為 `_ref/` 中的元件，置於 dashboard 的面板或頁籤頁的頁籤<br>・須加入底部導覽列或側邊欄時，另外加至 `src/config/navigation.ts` |
 
 > 路由為檔案式（unplugin-vue-router），檔案放進 `pages/` 即自動生效，無須維護路由表。表中的位置為建議的位置，規則見 [docs/architecture.md](../docs/architecture.md#頁面的位置)。

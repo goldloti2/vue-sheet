@@ -87,6 +87,8 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
   // 引用畫面與頁籤頁所在的資料夾
   const directory = shallowRef('')
   const name = shallowRef('')
+  // 使用者輸入的檔名在換其他選項時不變。檔名為空白時，換其他選項時改為預設值
+  const nameEdited = shallowRef(false)
   const reference = shallowRef(false)
   const title = shallowRef('')
   // 使用者修改過標題之前，標題跟隨所選的表與類型
@@ -113,6 +115,7 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     standalone.value = false
     directory.value = ''
     name.value = ''
+    nameEdited.value = false
     reference.value = false
     title.value = ''
     titleEdited.value = false
@@ -212,8 +215,11 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
       : checkedBlocks.value.filter(item => item !== key)
   }
 
-  // 檔名改為目前的資料夾與類型的預設值。引用畫面以表名為字首，不屬於任何表時以資料夾為字首
+  // 檔名改為目前的資料夾與類型的預設值。引用畫面以表名為字首，不屬於任何表時以資料夾為字首。使用者輸入過的檔名不變
   function applyNameDefault (): void {
+    if (nameEdited.value) {
+      return
+    }
     const dir = pageDirectory.value
     const base = table.value ?? dir
     const tableFolder = source.tables[dir] !== undefined
@@ -222,13 +228,15 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
       : defaultPageName(dir, folder.value, source.paths, kind.value === 'chart' || kind.value === 'tabs' ? kind.value : 'list', base, tableFolder)
   }
 
-  // 檔名與未修改過的標題改為目前的表與類型的預設值。展開頁以子表為準，已用於其他頁面的檔名不作為預設值
+  // 未輸入過的檔名與未修改過的標題改為目前的表與類型的預設值。展開頁以子表為準，已用於其他頁面的檔名不作為預設值
   function applyNameDefaults (): void {
     const key = table.value
     if (kind.value === 'child' && key !== null) {
       const child = relation.value?.child
       const value = child === undefined ? '' : defaultChildPageName(key, child, source.paths)
-      name.value = options.takenNames?.().includes(value) ? '' : value
+      if (!nameEdited.value) {
+        name.value = options.takenNames?.().includes(value) ? '' : value
+      }
       if (!titleEdited.value) {
         title.value = child === undefined ? '' : defaultPageTitle('child', source.tables[child]?.label ?? child)
       }
@@ -310,6 +318,7 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
 
   function editName (value: string): void {
     name.value = value
+    nameEdited.value = value !== ''
   }
 
   function editView (value: ViewSelection): void {

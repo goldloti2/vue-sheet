@@ -221,6 +221,27 @@ describe('usePageForm', () => {
     expect(form.title).toBe('自訂')
   })
 
+  it('keeps a typed name when the other options change', () => {
+    const form = reactive(usePageForm(sourceOf([detailPageFileOf('order')])))
+    form.selectTable('order')
+    form.editName('report')
+
+    form.selectType('chart')
+    form.selectReference(true)
+    form.selectDirectory('line')
+    form.selectTable('note')
+    form.selectReference(false)
+    form.selectTable('order')
+    form.selectType('list')
+    form.selectExpanded(true)
+    form.selectRelation('note.order')
+    expect(form.name).toBe('report')
+
+    form.editName('')
+    form.selectRelation('line.order')
+    expect(form.name).toBe('line')
+  })
+
   it('uses the child table for an expanded page', () => {
     const form = reactive(usePageForm(sourceOf([detailPageFileOf('order')])))
     form.selectTable('order')

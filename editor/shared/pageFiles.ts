@@ -218,11 +218,9 @@ export function pageNameError (table: string, name: string, folder: PageFolder, 
   if (name === '') {
     return '請輸入檔名。'
   }
-  // 引用畫面為元件，以大寫開頭
-  const upper = folder === 'reference'
-  const first = name.charAt(0)
-  if (!/^[a-z][a-z\d]*$/i.test(name) || first !== (upper ? first.toUpperCase() : first.toLowerCase())) {
-    return `檔名只能使用英文字母與數字，且第一個字為${upper ? '大寫' : '小寫'}英文字母。`
+  // 第一個字可為大寫或小寫
+  if (!/^[a-z][a-z\d]*$/i.test(name)) {
+    return '檔名只能使用英文字母與數字，且第一個字為英文字母。'
   }
   if (paths.includes(pageFileOf(table, name, folder))) {
     return `已有檔案 ${name}.vue。`

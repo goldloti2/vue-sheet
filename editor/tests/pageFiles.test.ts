@@ -26,10 +26,11 @@ describe('page names', () => {
     expect(defaultPageName('customer', 'table', paths)).toBe('index')
   })
 
-  it('accepts letters and digits that start with a lower case letter', () => {
+  it('accepts letters and digits that start with a letter of either case', () => {
     expect(pageNameError('order', 'gallery2', 'table', paths)).toBeNull()
     expect(pageNameError('order', 'byMonth', 'table', paths)).toBeNull()
-    for (const name of ['', 'Gallery', '2nd', 'a-b', '_ref', '[id]', '../x', 'a/b']) {
+    expect(pageNameError('order', 'Gallery', 'table', paths)).toBeNull()
+    for (const name of ['', '2nd', 'a-b', '_ref', '[id]', '../x', 'a/b']) {
       expect(pageNameError('order', name, 'table', paths)).not.toBeNull()
     }
   })
@@ -53,10 +54,11 @@ describe('referenced screen names', () => {
     expect(defaultPageName('customer', 'reference', paths)).toBe('CustomerList')
   })
 
-  it('accepts letters and digits that start with an upper case letter', () => {
+  it('accepts letters and digits that start with a letter of either case', () => {
     expect(pageNameError('order', 'OrderCards', 'reference', paths)).toBeNull()
     expect(pageNameError('order', 'Report', 'reference', paths)).toBeNull()
-    for (const name of ['', 'orderList', '2nd', 'A-b', '../X', 'A/b']) {
+    expect(pageNameError('order', 'orderCards', 'reference', paths)).toBeNull()
+    for (const name of ['', '2nd', 'A-b', '../X', 'A/b']) {
       expect(pageNameError('order', name, 'reference', paths)).not.toBeNull()
     }
   })
@@ -83,7 +85,8 @@ describe('detail page names', () => {
     expect(pageNameError('order', 'index', 'row', paths)).toContain('已有檔案')
     expect(pageNameError('order', 'items', 'row', paths)).toContain('已有檔案')
     expect(pageNameError('order', 'summary', 'row', paths)).toBeNull()
-    expect(pageNameError('order', 'Summary', 'row', paths)).toContain('小寫')
+    expect(pageNameError('order', 'Summary', 'row', paths)).toBeNull()
+    expect(pageNameError('order', '2nd', 'row', paths)).toContain('第一個字為英文字母')
   })
 
   it('adds 詳細 to the default title', () => {

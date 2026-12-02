@@ -136,10 +136,16 @@ describe('referenced screens', () => {
     expect(text).not.toContain(':fab')
   })
 
-  it('rejects a name that starts with a lower case letter', async () => {
+  it('accepts a name that starts with a lower case letter', async () => {
+    await create({ name: 'orderList', reference: true, title: '' })
+
+    expect(await listProjectFiles(root)).toContain('vue-build/src/pages/order/_ref/orderList.vue')
+  })
+
+  it('rejects a name that starts with a digit', async () => {
     const before = await listProjectFiles(root)
 
-    await expect(create({ name: 'orderList', reference: true, title: '' })).rejects.toThrow('大寫')
+    await expect(create({ name: '1List', reference: true, title: '' })).rejects.toThrow('第一個字為英文字母')
     expect(await listProjectFiles(root)).toEqual(before)
   })
 })
@@ -266,7 +272,7 @@ describe('detail pages', () => {
     ['an image in the title', { header: { title: 'photo' } }],
     ['a position of the list', { header: { aside: 'total' } }],
     ['an empty title', { title: '' }],
-    ['an upper case name', { name: 'Summary' }],
+    ['a name that starts with a digit', { name: '2nd' }],
   ])('rejects %s', async (_name, overrides) => {
     const before = await listProjectFiles(root)
 

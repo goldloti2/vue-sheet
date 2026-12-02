@@ -38,7 +38,7 @@ describe('the two steps of a page', () => {
     form.selectTable('order')
     expect(form.basicValid).toBe(true)
 
-    form.editName('Bad')
+    form.editName('2nd')
     expect(form.basicValid).toBe(false)
     form.editName('index')
     form.editTitle(' ')

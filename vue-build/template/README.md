@@ -21,7 +21,7 @@
 | 佔位字串 | 換成 | 例子 | 使用的範本 |
 | --- | --- | --- | --- |
 | `__table__` | 表的代稱（`schemas` 的 key、路由路徑、檔名） | `order` | 全部 |
-| `__Table__` | 該表的 PascalCase 前綴（型別、函數名稱） | `Order` | `table/` 中的範本、`tab-list.vue`、`_ref/list.vue`、`dashboard.vue` |
+| `__Table__` | 該表的 PascalCase 前綴（型別、函數名稱） | `Order` | `table/` 中的範本、`tab-list.vue`、`tab-pages.vue`、`_ref/list.vue`、`dashboard.vue` |
 | `__parent__` | 父表的代稱 | `customer` | `child-list.vue`、`child-card-list.vue`、`dashboard.vue` |
 | `__Parent__` | 父表的 PascalCase 前綴 | `Customer` | `dashboard.vue` |
 | `__ref__` | 子表指向父表的 ref 欄位的 key | `buyer` | `child-list.vue`、`child-card-list.vue`、`dashboard.vue` |
@@ -56,6 +56,7 @@
 | `pages/list.vue` | `src/pages/__table__/index.vue` | 列表頁 → `/__table__`。以 `item` 選擇版面：`list`（deck）、`profile` 或 `gallery` |
 | `pages/card-list.vue` | `src/pages/__table__/index.vue` | **選用**：以 card 呈現的列表頁 |
 | `pages/tab-list.vue` | `src/pages/__table__/index.vue` | **選用**：依 select 欄位（範本為 `status`）分頁籤的列表頁，各頁籤放 `_ref/list.vue` |
+| `pages/tab-pages.vue` | `src/pages/__table__/檔名.vue`，或獨立頁面的資料夾 | **選用**：各頁籤為一個現有的頁面或引用畫面的頁籤頁。<br>・範本為同一張表的引用列表與圖表兩個頁籤<br>・各頁籤的元素各自以 `v-if` 比對頁籤，不使用 `v-else` |
 | `pages/_ref/list.vue` | `src/pages/__table__/_ref/__Table__List.vue` | **選用**：只供其他頁面引用的列表，不產生路由。以 `status` 或 `match` 傳入條件，供 `tab-list.vue`、dashboard 或其他頁面使用 |
 | `pages/detail.vue` | `src/pages/__table__/[id]/index.vue` | 詳細頁 → `/__table__/:id` |
 | `pages/child-list.vue` | `src/pages/__parent__/[id]/__table__.vue` | **選用**：子表的展開頁 → `/__parent__/:id/__table__`，同時供父表的詳細頁導入為子表區塊（見 [ChildList.md](../docs/components/page/ChildList.md)）。一條父子關聯一個檔案 |

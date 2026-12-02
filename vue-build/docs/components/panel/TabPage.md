@@ -35,7 +35,9 @@
 
 ## Usage
 
-範本見 `template/pages/tab-list.vue`：依 select 欄位分頁籤，每個頁籤放一個只供引用的列表（`template/pages/_ref/list.vue`）。
+範本有兩份：
+- `template/pages/tab-list.vue`：依 select 欄位分頁籤，每個頁籤放一個只供引用的列表（`template/pages/_ref/list.vue`）
+- `template/pages/tab-pages.vue`：每個頁籤放一個現有的頁面或引用畫面。各頁籤的元素各自以 `v-if` 比對頁籤
 
 ## Props
 

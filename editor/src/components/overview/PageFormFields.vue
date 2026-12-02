@@ -1,11 +1,12 @@
 <script lang="ts" setup>
   import type { PageForm, PagePart } from '@/composables/usePageForm'
+  import { computed } from 'vue'
   import { relationKey } from '@/composables/usePageForm'
   import ChartFields from './ChartFields.vue'
   import TabPagesFields from './TabPagesFields.vue'
   import ViewPositionFields from './ViewPositionFields.vue'
 
-  defineProps<{
+  const props = defineProps<{
     /** 一個頁面的表單（usePageForm 的回傳值，以 reactive 包裝） */
     form: PageForm
     /** 顯示此頁面的第一頁或第二頁 */
@@ -17,11 +18,13 @@
     /** 於檔名或標題按下 Enter */
     submit: []
   }>()
+
+  const referable = computed(() => ['list', 'chart', 'tabs'].includes(props.form.kind))
 </script>
 
 <template>
   <div v-if="part === 'basic'" class="page-form-fields">
-    <!-- 固定的展開頁不可修改表、展開頁與子表 -->
+    <!-- 固定的展開頁不可修改表、展開頁與子表。選擇表之前，資料夾、檔名與展開頁停用 -->
     <v-select
       density="compact"
       :disabled="disabled || form.fixed"
@@ -33,110 +36,105 @@
       @update:model-value="form.selectTable"
     />
 
-    <template v-if="form.chosen">
-      <!-- 引用畫面與頁籤頁可選擇現有的資料夾，或輸入新的獨立頁面的資料夾 -->
-      <v-combobox
-        v-if="form.directoryShown"
-        autocomplete="off"
-        class="page-form-fields__code"
-        density="compact"
-        :disabled="disabled"
-        :error-messages="form.directoryMessage ?? undefined"
-        hide-details="auto"
-        :items="form.directoryItems"
-        label="資料夾"
-        :model-value="form.directory"
-        :return-object="false"
-        variant="outlined"
-        @update:model-value="form.selectDirectory"
-      />
+    <v-select
+      density="compact"
+      :disabled="disabled"
+      hide-details
+      :items="form.types"
+      label="類型"
+      :model-value="form.type"
+      variant="outlined"
+      @update:model-value="form.selectType"
+    />
 
-      <v-text-field
-        autocomplete="off"
-        class="page-form-fields__code"
-        density="compact"
-        :disabled="disabled"
-        :error-messages="form.nameError ?? undefined"
-        hide-details="auto"
-        :hint="form.nameHint"
-        label="檔名"
-        :model-value="form.name"
-        persistent-hint
-        :prefix="form.folder === 'row' ? '[id]/' : undefined"
-        variant="outlined"
-        @keydown.enter="emit('submit')"
-        @update:model-value="form.editName"
-      />
+    <!-- 引用畫面與頁籤頁可選擇現有的資料夾，或輸入新的獨立頁面的資料夾。其他頁面顯示表的資料夾 -->
+    <v-combobox
+      autocomplete="off"
+      class="page-form-fields__code"
+      density="compact"
+      :disabled="disabled || !form.chosen || !form.directoryShown"
+      :error-messages="form.directoryMessage ?? undefined"
+      hide-details="auto"
+      :items="form.directoryItems"
+      label="資料夾"
+      :model-value="form.pageDirectory"
+      :return-object="false"
+      variant="outlined"
+      @update:model-value="form.selectDirectory"
+    />
 
-      <div class="page-form-fields__type">
-        <v-select
-          class="page-form-fields__layout"
-          density="compact"
-          :disabled="disabled"
-          hide-details
-          :items="form.types"
-          label="類型"
-          :model-value="form.type"
-          variant="outlined"
-          @update:model-value="form.selectType"
-        />
+    <v-text-field
+      autocomplete="off"
+      class="page-form-fields__code"
+      density="compact"
+      :disabled="disabled || !form.chosen"
+      :error-messages="form.nameError ?? undefined"
+      hide-details="auto"
+      :hint="form.nameHint"
+      label="檔名"
+      :model-value="form.name"
+      persistent-hint
+      :prefix="form.folder === 'row' ? '[id]/' : undefined"
+      variant="outlined"
+      @keydown.enter="emit('submit')"
+      @update:model-value="form.editName"
+    />
 
-        <!-- 沒有子表或類型為詳細頁、圖表、頁籤頁時停用 -->
-        <v-checkbox
-          density="compact"
-          :disabled="disabled || form.fixed || form.relations.length === 0 || form.type === 'header' || form.type === 'chart' || form.type === 'tabs'"
-          hide-details
-          label="展開頁"
-          :model-value="form.expanded"
-          @update:model-value="form.selectExpanded"
-        />
-      </div>
+    <v-text-field
+      v-if="form.folder !== 'reference'"
+      autocomplete="off"
+      density="compact"
+      :disabled="disabled"
+      hide-details
+      label="標題"
+      :model-value="form.title"
+      variant="outlined"
+      @keydown.enter="emit('submit')"
+      @update:model-value="form.editTitle"
+    />
 
-      <v-select
-        v-if="form.kind === 'child'"
-        density="compact"
-        :disabled="disabled || form.fixed"
-        hide-details
-        :items="form.relationItems"
-        label="子表"
-        :model-value="form.relation ? relationKey(form.relation) : null"
-        variant="outlined"
-        @update:model-value="form.selectRelation"
-      />
+    <v-checkbox
+      v-if="form.kind === 'child' && !form.fixed"
+      density="compact"
+      :disabled="disabled || !form.hasDetail"
+      hide-details
+      :label="form.hasDetail ? '在詳細頁加入子表區塊' : '在詳細頁加入子表區塊（沒有詳細頁）'"
+      :model-value="form.insert && form.hasDetail"
+      @update:model-value="form.selectInsert"
+    />
 
-      <v-text-field
-        v-if="form.folder !== 'reference'"
-        autocomplete="off"
-        density="compact"
-        :disabled="disabled"
-        hide-details
-        label="標題"
-        :model-value="form.title"
-        variant="outlined"
-        @keydown.enter="emit('submit')"
-        @update:model-value="form.editTitle"
-      />
+    <!-- 列表、圖表與頁籤頁才可為引用畫面 -->
+    <v-checkbox
+      v-else
+      density="compact"
+      :disabled="disabled || !referable"
+      hide-details
+      label="引用畫面（沒有網址）"
+      :model-value="form.reference && referable"
+      @update:model-value="form.selectReference"
+    />
 
-      <v-checkbox
-        v-if="form.kind === 'list' || form.kind === 'chart' || form.kind === 'tabs'"
-        density="compact"
-        :disabled="disabled"
-        hide-details
-        label="引用畫面（沒有網址）"
-        :model-value="form.reference"
-        @update:model-value="form.selectReference"
-      />
+    <!-- 沒有子表或類型為詳細頁、圖表、頁籤頁時停用 -->
+    <v-checkbox
+      density="compact"
+      :disabled="disabled || form.fixed || form.relations.length === 0 || form.type === 'header' || form.type === 'chart' || form.type === 'tabs'"
+      hide-details
+      label="展開頁"
+      :model-value="form.expanded"
+      @update:model-value="form.selectExpanded"
+    />
 
-      <v-checkbox
-        v-else-if="form.kind === 'child' && !form.fixed"
-        density="compact"
-        :disabled="disabled || !form.hasDetail"
-        hide-details
-        :label="form.hasDetail ? '在詳細頁加入子表區塊' : '在詳細頁加入子表區塊（沒有詳細頁）'"
-        :model-value="form.insert && form.hasDetail"
-        @update:model-value="form.selectInsert"
-      />
-    </template>
+    <v-select
+      v-if="form.kind === 'child'"
+      density="compact"
+      :disabled="disabled || form.fixed"
+      hide-details
+      :items="form.relationItems"
+      label="子表"
+      :model-value="form.relation ? relationKey(form.relation) : null"
+      variant="outlined"
+      @update:model-value="form.selectRelation"
+    />
   </div>
 
   <div v-else-if="form.chosen" class="page-form-fields">
@@ -228,17 +226,6 @@
 .page-form-fields__section-label {
   flex: none;
   white-space: nowrap;
-}
-
-.page-form-fields__type {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.page-form-fields__layout {
-  width: 25%;
-  flex: none;
 }
 
 .page-form-fields__code :deep(input) {

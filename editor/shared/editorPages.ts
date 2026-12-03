@@ -1,6 +1,7 @@
 // 檔案區開啟的對象：一個檔案，或對應數個檔案的頁面。檔案以路徑識別，頁面以 page: 開頭的識別值識別
 import { APP_CONFIG_FILE } from './appConfig.ts'
 import { CONFIG_FILE } from './configGs.ts'
+import { HOME_FILE } from './homeRedirect.ts'
 import { NAVIGATION_FILE } from './navigationForm.ts'
 
 export interface EditorPage {
@@ -10,12 +11,12 @@ export interface EditorPage {
   paths: readonly string[]
 }
 
-/** App 設定：app.ts 與 Config.gs 的各項設定 */
+/** App 設定：app.ts 與 Config.gs 的各項設定，以及首頁的轉址 */
 export const SETTINGS_PAGE = 'page:settings'
 
 /** 頁面的識別值對應頁面 */
 export const EDITOR_PAGES: Readonly<Record<string, EditorPage>> = {
-  [SETTINGS_PAGE]: { title: 'App 設定', paths: [APP_CONFIG_FILE, CONFIG_FILE] },
+  [SETTINGS_PAGE]: { title: 'App 設定', paths: [APP_CONFIG_FILE, CONFIG_FILE, HOME_FILE] },
 }
 
 /** 只有表單的檔案，不提供文字編輯器 */

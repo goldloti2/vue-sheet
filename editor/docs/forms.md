@@ -439,13 +439,14 @@ schema 有 `rules` 時為虛擬表。虛擬表沒有的設定不顯示：主鍵�
 
 ## App 設定
 
-導覽中「設定」組的「App 設定」開啟此頁。此頁同時修改 `vue-build/src/config/app.ts` 與 `apps-script/Config.gs` 的各項設定。
+導覽中「設定」組的「App 設定」開啟此頁。此頁同時修改 `vue-build/src/config/app.ts` 與 `apps-script/Config.gs` 的各項設定，以及 `vue-build/src/pages/index.vue` 的轉址。
 
 | 區 | 設定 | 檔案 | 輸入方式 |
 | --- | --- | --- | --- |
 | **App** | **App 名稱**（`appName`） | `app.ts` | 文字，不可空白 |
 | | **詳細頁欄位表示**（`detailFieldLayout`） | `app.ts` | 選單。選項為型別列出的值，「左右並排」為 `'side'`，「名稱在上」為 `'stacked'` |
 | | **計時推送**（`autoPushDelay`） | `app.ts` | 以秒輸入，大於 0。空白為不啟用，寫入 `null` |
+| | **起始頁面**（`definePage` 的 `redirect`） | `pages/index.vue` | 選單。第一項為 `/`，即首頁本身，不轉址。其後為其他有網址的頁面 |
 | **登入** | **登入方式**（`authMethod` 與 `AUTH`） | 兩個檔案 | 選單 |
 | **後端** | **表頭列號**（`HEADER_ROW`） | `Config.gs` | 1 以上的整數 |
 | | **推送排隊上限**（`LOCK_TIMEOUT_MS`） | `Config.gs` | 有其他推送正在寫入時，等待的上限。以秒輸入，大於 0。寫入時寫成「秒數 * 1000」。讀取時，只寫一個數字的寫法以毫秒換算為秒 |
@@ -457,7 +458,13 @@ schema 有 `rules` 時為虛擬表。虛擬表沒有的設定不顯示：主鍵�
   - 任一邊以程式碼寫成或找不到時，無法修改。
 - 不符合輸入方式的值不寫入，輸入框改回原值。
 - 以程式碼寫成的設定，只顯示「以程式碼寫成」，須以其他編輯器修改。
-- 「儲存」與「放棄修改」皆涵蓋兩個檔案。
+- 起始頁面：
+  - 選單的網址與導覽的「連結」相同。目前的網址找不到頁面時，選單照樣列出此網址，右側以警告色標示「找不到頁面」。
+  - 選擇網址時，已有 `redirect` 則取代它的值。`definePage` 沒有 `redirect` 時，編輯器在物件的第一項加上 `redirect`。沒有 `definePage` 時，編輯器在最後一個匯入之後加上一行註解與 `definePage({ redirect: '…' })`。沒有 `<script setup>` 時，編輯器在 `<template>` 之前加上 `<script setup>`。
+  - 選擇 `/` 時，物件中只有 `redirect` 則刪除 `definePage` 的敘述。緊接在它之前的註解提到 `redirect` 時，一併刪除。`<script setup>` 因此沒有內容時，刪除整段。物件中另有其他項時，只刪除 `redirect`。
+  - `definePage` 的參數不是物件，`redirect` 不是字串，或有兩個以上的 `definePage` 時，以程式碼寫成處理。
+  - `pages/index.vue` 仍可用文字編輯器開啟。
+- 「儲存」與「放棄修改」皆涵蓋三個檔案。
 
 ---
 

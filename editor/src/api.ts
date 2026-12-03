@@ -4,6 +4,7 @@ import type { FileContent, ProjectIndex, WriteRequest, WriteResult } from '../sh
 import type { AppConfigEditRequest, AppConfigEditResult, AppConfigModel } from '../shared/appConfig'
 import type { ChecksSnapshot } from '../shared/checks'
 import type { ConfigEditRequest, ConfigEditResult, ConfigModel } from '../shared/configGs'
+import type { HomeRedirectEditRequest, HomeRedirectEditResult, HomeRedirectModel } from '../shared/homeRedirect'
 import type { NavigationEditRequest, NavigationEditResult, NavigationModel } from '../shared/navigationForm'
 import type { DeletePageResult, NewPageRequest, NewPageResult, PageDeletion, TabOrigin } from '../shared/pageFiles'
 import type { PreviewDraft, PreviewSource, PreviewStatus } from '../shared/preview'
@@ -115,6 +116,14 @@ export function parseConfigText (text: string): Promise<ConfigModel> {
 
 export function editConfig (body: ConfigEditRequest): Promise<ConfigEditResult> {
   return postJson('/api/config/edit', body)
+}
+
+export function parseHomeRedirectText (text: string): Promise<HomeRedirectModel> {
+  return postJson('/api/home-redirect/parse', { text })
+}
+
+export function editHomeRedirect (body: HomeRedirectEditRequest): Promise<HomeRedirectEditResult> {
+  return postJson('/api/home-redirect/edit', body)
 }
 
 export function parseNavigationText (text: string): Promise<NavigationModel> {

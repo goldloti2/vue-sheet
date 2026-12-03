@@ -1,6 +1,7 @@
 import type { FileChangedEvent, ProjectIndex, WriteRequest } from '../shared/api.ts'
 import type { AppConfigEditRequest, AppConfigEditResult } from '../shared/appConfig.ts'
 import type { ConfigEditRequest, ConfigEditResult } from '../shared/configGs.ts'
+import type { HomeRedirectEditRequest, HomeRedirectEditResult } from '../shared/homeRedirect.ts'
 import type { NavigationEditRequest, NavigationEditResult } from '../shared/navigationForm.ts'
 import type { NewPageRequest } from '../shared/pageFiles.ts'
 import type { RegistryEditRequest, RegistryEditResult } from '../shared/registry.ts'
@@ -27,6 +28,7 @@ import { loadSfcParser } from './childListEdits.ts'
 import { applyConfigEdits, parseConfig, readConfigTables } from './configGs.ts'
 import { createLinter } from './eslint.ts'
 import { hashText, readProjectFile, writeProjectFile } from './files.ts'
+import { parseHomeRedirect, setHomeRedirect } from './homeRedirect.ts'
 import { createLanguageClient, type LanguageClient } from './languageClient.ts'
 import { applyMockTablesEdits, parseMockTables, readMockCsvPaths } from './mockTables.ts'
 import { applyNavigationEdits, parseNavigation } from './navigationForm.ts'
@@ -223,6 +225,17 @@ export function editorService ({ root }: ServiceOptions): Plugin {
           const ts = await loadTypeScript(vueBuildRoot)
           const text = applyAppConfigEdits(ts, body.text, body.edits)
           const result: AppConfigEditResult = { text, model: parseAppConfig(ts, text) }
+          return [200, result]
+        },
+        'POST /home-redirect/parse': async req => {
+          const body = await json<{ text: string }>(req)
+          return [200, parseHomeRedirect(await loadSfcParser(vueBuildRoot), await loadTypeScript(vueBuildRoot), body.text)]
+        },
+        'POST /home-redirect/edit': async req => {
+          const body = await json<HomeRedirectEditRequest>(req)
+          const [sfc, ts] = await Promise.all([loadSfcParser(vueBuildRoot), loadTypeScript(vueBuildRoot)])
+          const text = setHomeRedirect(sfc, ts, body.text, body.redirect)
+          const result: HomeRedirectEditResult = { text, model: parseHomeRedirect(sfc, ts, text) }
           return [200, result]
         },
         'POST /navigation/parse': async req => {

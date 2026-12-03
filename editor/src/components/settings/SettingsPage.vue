@@ -1,19 +1,23 @@
 <script lang="ts" setup>
   import type { AppConfigEdit, LoginOption } from '../../../shared/appConfig'
   import type { ConfigEdit } from '../../../shared/configGs'
+  import type { HomeRedirectModel } from '../../../shared/homeRedirect'
   import { computed } from 'vue'
-  import { editAppConfig, editConfig, parseAppConfigText, parseConfigText } from '@/api'
+  import { editAppConfig, editConfig, editHomeRedirect, parseAppConfigText, parseConfigText, parseHomeRedirectText } from '@/api'
   import { useParsedForm } from '@/composables/useParsedForm'
   import { useFilesStore } from '@/stores/files'
   import { APP_CONFIG_FILE } from '../../../shared/appConfig'
   import { CONFIG_FILE } from '../../../shared/configGs'
+  import { HOME_FILE } from '../../../shared/homeRedirect'
+  import { pageRoutes } from '../../../shared/navigationForm'
   import AppSettings from './AppSettings.vue'
   import BackendSettings from './BackendSettings.vue'
+  import HomeSetting from './HomeSetting.vue'
   import LoginSetting from './LoginSetting.vue'
 
   const files = useFilesStore()
 
-  // 設定頁同時修改 app.ts 與 Config.gs，兩個檔案各自解析
+  // 設定頁同時修改 app.ts、Config.gs 與首頁，各檔案各自解析
   const appForm = useParsedForm({
     path: () => APP_CONFIG_FILE,
     text: () => files.textOf(APP_CONFIG_FILE) ?? '',
@@ -28,11 +32,21 @@
     edit: (text, edits: ConfigEdit[]) => editConfig({ text, edits }),
   })
 
+  // 首頁的轉址。edits 依序套用，以最後一個為準
+  const homeForm = useParsedForm({
+    path: () => HOME_FILE,
+    text: () => files.textOf(HOME_FILE) ?? '',
+    parse: parseHomeRedirectText,
+    edit: (text, edits: (string | null)[]) => editHomeRedirect({ text, redirect: edits.at(-1) ?? null }),
+  })
+
   const hasApp = computed(() => files.paths.includes(APP_CONFIG_FILE))
   const hasConfig = computed(() => files.paths.includes(CONFIG_FILE))
   const appModel = computed(() => hasApp.value ? appForm.model.value : null)
   const configModel = computed(() => hasConfig.value ? configForm.model.value : null)
-  const loading = computed(() => appModel.value === undefined || configModel.value === undefined)
+  const homeModel = computed<HomeRedirectModel | null | undefined>(() => files.paths.includes(HOME_FILE) ? homeForm.model.value : null)
+  const routes = computed(() => pageRoutes(files.paths))
+  const loading = computed(() => [appModel.value, configModel.value, homeModel.value].includes(undefined))
 
   function applyApp (edits: AppConfigEdit[]): void {
     void appForm.apply(edits)
@@ -40,6 +54,10 @@
 
   function applyConfig (edits: ConfigEdit[]): void {
     void configForm.apply(edits)
+  }
+
+  function selectHome (redirect: string | null): void {
+    void homeForm.apply([redirect])
   }
 
   // 登入方式一次寫入兩個檔案
@@ -59,6 +77,16 @@
 
         <AppSettings v-if="appModel" :model="appModel" @edit="applyApp" />
         <p v-else class="text-medium-emphasis">無法讀取 {{ APP_CONFIG_FILE }}，請以其他編輯器修改</p>
+
+        <HomeSetting
+          v-if="homeModel"
+          class="mt-1"
+          :model="homeModel"
+          :routes="routes"
+          @select="selectHome"
+        />
+
+        <p v-else class="text-medium-emphasis">無法讀取 {{ HOME_FILE }}，請以其他編輯器修改</p>
       </section>
 
       <section>

@@ -18,7 +18,7 @@
 
 | 位置 | 職責 |
 | --- | --- |
-| `server/` | 服務：檔案的範圍與讀寫、監看、language service、檢查、預覽的子程序、新增與刪除表、新增與刪除頁面、`Config.gs` 與 `config/app.ts` 的解析與修改 |
+| `server/` | 服務：檔案的範圍與讀寫、監看、language service、檢查、預覽的子程序、新增與刪除表、新增與刪除頁面、`Config.gs`、`config/app.ts` 與首頁的轉址的解析與修改 |
 | `server/schema/` | schema 檔的解析與文字修改、`types.ts` 的讀取、`schemas` 的登記、key 的改名 |
 | `shared/` | 服務與介面共用的資料形狀與純函數，例如 CSV 的解析、導覽的分組、欄位的修改的比較 |
 | `src/` | 介面：Vue 元件、Pinia 的 store、composables |
@@ -52,7 +52,7 @@
 
 編輯器只讀寫以下的專案檔案。其他路徑的讀寫，服務一律拒絕。
 
-- `vue-build/src/pages/` 中的 `.vue` 與 `.ts`
+- `vue-build/src/pages/` 中的 `.vue` 與 `.ts`。`pages/index.vue` 的轉址由服務以 `vue/compiler-sfc` 與 TypeScript 的 parser 讀取 `definePage`
 - `vue-build/src/schema/tables/` 中的各表
 - `vue-build/src/schema/index.ts`
 - `vue-build/src/composables/actions/` 中的 `use表名Actions.ts`，`useTableActions.ts` 除外

@@ -3,6 +3,7 @@ import type { FileContent } from '../shared/api.ts'
 import type { CopiedListRequest, ListLayout, TabOrigin } from '../shared/pageFiles.ts'
 import type { TemplateNode } from './childListEdits.ts'
 import type { Importer, ImportTools } from './imports.ts'
+import type { Edit } from './scriptEdits.ts'
 import type { TypeScript } from './vueBuild.ts'
 import type TS from 'typescript'
 import { directoryError, isTabOriginPath, LIST_LAYOUTS, pageFileOf, pageNameError } from '../shared/pageFiles.ts'
@@ -13,6 +14,7 @@ import { readProjectFile } from './files.ts'
 import { aliasOf, moduleSpecifiers, readImporters, resolveImport, retargetImports, scriptsOf } from './imports.ts'
 import { listProjectFiles } from './projectFiles.ts'
 import { SchemaEditError } from './schema/schemaEdits.ts'
+import { applyEdits, callsOf, firstItemEdit, indentAt, onlyItemEdit } from './scriptEdits.ts'
 import { routeTitleOf } from './templates.ts'
 
 // 原頁的 <script setup> 中，加入 prop 與 match 時用到的節點
@@ -31,18 +33,6 @@ interface OriginScript {
 }
 
 type OriginParse = { ok: true, script: OriginScript, names: string[], layout: ListLayout | null } | { ok: false, reason: string }
-
-function callsOf (ts: TypeScript, source: TS.SourceFile, name: string): TS.CallExpression[] {
-  const found: TS.CallExpression[] = []
-  const visit = (node: TS.Node): void => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name) {
-      found.push(node)
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(source)
-  return found
-}
 
 function propertyNameOf (ts: TypeScript, name: TS.PropertyName | undefined): string | null {
   return name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : null
@@ -193,33 +183,6 @@ export async function readTabOrigin (tools: ImportTools, path: string): Promise<
   return (await loadOrigin(tools, path)).origin
 }
 
-interface Edit {
-  start: number
-  end: number
-  insert: string
-}
-
-// pos 所在的行的縮排
-function indentAt (text: string, pos: number): string {
-  return /^[ \t]*/.exec(text.slice(text.lastIndexOf('\n', pos - 1) + 1))![0]
-}
-
-// 空的 { } 中寫入唯一的一項
-function onlyItemEdit (start: number, end: number, item: string): Edit {
-  return { start: start + 1, end: end - 1, insert: ` ${item} ` }
-}
-
-// 在物件的 { 之後加上第一項。{ 之後換行時另起一行，縮排與原本的第一行相同
-function firstItemEdit (text: string, node: TS.ObjectLiteralExpression, source: TS.SourceFile, item: string): Edit {
-  const open = node.getStart(source)
-  if (node.properties.length === 0) {
-    return onlyItemEdit(open, node.end, item)
-  }
-  const first = open + 1 + text.slice(open + 1).search(/\S/)
-  const multiline = text.slice(open, first).includes('\n')
-  return { start: open + 1, end: open + 1, insert: multiline ? `\n${indentAt(text, first)}${item},` : ` ${item},` }
-}
-
 // 加上欄位的選填 prop：沒有 defineProps 時加在最後一個匯入之後，已有時加在解構與型別的最後
 function propEdits (ts: TypeScript, script: OriginScript, key: string, boolean: boolean): Edit[] {
   const { source, props } = script
@@ -289,8 +252,7 @@ export function copiedListText (sfc: ImportTools['sfc'], ts: TypeScript, path: s
   }
   const scriptEdits = [...propEdits(ts, script, column.key, column.type === 'boolean'), matchEdit(script, column.key)]
   edits.push(...scriptEdits.map(edit => ({ ...edit, start: edit.start + script.offset, end: edit.end + script.offset })))
-  return edits.toSorted((a, b) => b.start - a.start)
-    .reduce((current, edit) => current.slice(0, edit.start) + edit.insert + current.slice(edit.end), text)
+  return applyEdits(text, edits)
 }
 
 /** 複製原頁而成的列表，以及取代原頁時的原頁內容的 hash 與修改後的匯入原頁的檔案 */

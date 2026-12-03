@@ -8,10 +8,11 @@ import { detailPageFileOf } from '../../shared/pageFiles'
 import { schemaFileOf } from '../../shared/tableFiles'
 import { actionsFileOf } from '../../shared/tableKeys'
 
-// 新增頁面時讀取或修改的檔案：列出的表（展開頁為子表）、展開頁的父表與詳細頁、詳細頁的各子表。頁籤頁沒有
+// 新增頁面時讀取或修改的檔案：列出的表（展開頁為子表）、展開頁的父表與詳細頁、詳細頁的各子表。頁籤頁只有依欄位分頁籤時有列出的表
 function readFilesOf (request: NewPageRequest): string[] {
   if (request.kind === 'tabs') {
-    return []
+    const { source } = request
+    return source.kind === 'column' ? [schemaFileOf(source.table), actionsFileOf(source.table)] : []
   }
   const listed = request.kind === 'child' ? request.child : request.table
   const parent = request.kind === 'child' ? [schemaFileOf(request.table), ...request.insert ? [detailPageFileOf(request.table)] : []] : []

@@ -126,8 +126,91 @@ describe('tab pages', () => {
       name: 'index',
       title: '全部',
       reference: false,
-      tabs: [{ page: ORDER, name: '訂單' }, { page: 'vue-build/src/pages/note/index.vue', name: '備註' }],
+      source: { kind: 'pages', tabs: [{ page: ORDER, name: '訂單' }, { page: 'vue-build/src/pages/note/index.vue', name: '備註' }] },
     })
+  })
+})
+
+describe('tabs by a column', () => {
+  const STATUS = ['新', '舊', '完']
+  const select = (key: string, options: string[] | null, virtual = false) => ({ ...column(key, 'select'), options, virtual })
+  const columns = [select('status', STATUS), column('done', 'boolean'), select('focus', ['甲', '乙'], true), select('single', ['甲']), select('free', null), select('rows', ['甲', '乙'])]
+
+  function tabsForm (table = 'line') {
+    const form = reactive(usePageForm(sourceOf([], columns)))
+    form.selectTable(table)
+    form.selectType('tabs')
+    return form
+  }
+
+  it('starts with the first column of the table', () => {
+    const form = tabsForm()
+
+    expect(form.tabSource).toBe('column')
+    expect(form.tabTableItems.map(item => item.value)).toEqual(['line'])
+    expect(form.tabColumnItems.map(item => [item.value, item.props.subtitle])).toEqual([
+      ['status', 'status（select）'],
+      ['done', 'done（boolean）'],
+      ['focus', 'focus（select）'],
+      ['rows', 'rows（select）'],
+    ])
+    expect(form.columnTabs).toEqual({ table: 'line', column: 'status', choices: STATUS.map(value => ({ value, checked: true })), names: ['是', '否'], list: null })
+    expect(form.contentError).toBeNull()
+    expect(form.requestOf()).toMatchObject({ source: { tabs: null } })
+  })
+
+  it('uses the existing pages for a table without columns for tabs', () => {
+    const form = tabsForm('order')
+    expect(form.tabSource).toBe('pages')
+    expect(form.columnTabs.table).toBeNull()
+
+    form.selectTable(NO_TABLE)
+    expect(form.tabSource).toBe('pages')
+    form.selectTabSource('column')
+    expect(form.contentError).toContain('請選擇表')
+
+    form.selectTabTable('line')
+    expect(form.columnTabs.column).toBe('status')
+    expect(form.contentError).toBeNull()
+  })
+
+  it('checks the custom options and the names of a boolean column', () => {
+    const form = tabsForm()
+    form.editColumnTabs({ choices: [{ value: '新', checked: true }, { value: '完', checked: true }, { value: '舊', checked: true }] })
+    expect(form.requestOf()).toMatchObject({ source: { tabs: ['新', '完', '舊'] } })
+
+    form.editColumnTabs({ choices: [{ value: '舊', checked: true }, { value: '新', checked: false }, { value: '完', checked: false }] })
+    expect(form.contentError).toContain('至少')
+
+    form.editColumnTabs({ choices: [{ value: '舊', checked: true }, { value: '新', checked: false }, { value: '完', checked: true }] })
+    expect(form.contentError).toBeNull()
+    expect(form.requestOf([], { directory: 'line', name: 'LineList', layout: 'list', view: {} })).toMatchObject({ source: { kind: 'column', table: 'line', column: 'status', tabs: ['舊', '完'] } })
+
+    form.selectTabColumn('done')
+    form.editColumnTabs({ names: ['完成', ' 完成'] })
+    expect(form.contentError).toContain('不可相同')
+    form.editColumnTabs({ names: ['完成', ''] })
+    expect(form.contentError).toContain('是與否')
+    form.editColumnTabs({ names: ['完成', '未完成'] })
+    expect(form.contentError).toBeNull()
+  })
+
+  it('cannot add a list for a column with a name of the list', () => {
+    const form = tabsForm()
+    form.selectTabColumn('rows')
+    expect(form.contentError).toContain('新的列表中已有 rows')
+
+    form.editColumnTabs({ list: 'vue-build/src/pages/line/_ref/RowsList.vue' })
+    expect(form.contentError).toBeNull()
+    expect(form.requestOf()).toMatchObject({ source: { kind: 'column', column: 'rows', tabs: null, list: 'vue-build/src/pages/line/_ref/RowsList.vue' } })
+  })
+
+  it('goes back to the defaults when the column changes', () => {
+    const form = tabsForm()
+    form.editColumnTabs({ choices: [], list: 'vue-build/src/pages/line/_ref/LineList.vue' })
+    form.selectTabColumn('focus')
+
+    expect(form.columnTabs).toMatchObject({ column: 'focus', choices: [{ value: '甲', checked: true }, { value: '乙', checked: true }], list: null })
   })
 })
 
@@ -422,6 +505,41 @@ describe('useNewPageForms', () => {
         { child: 'note', ref: 'order', name: 'note', title: '備註', page: { layout: 'list', view: { title: 'name' } } },
       ],
     })
+  })
+
+  it('adds the two steps of a new list for tabs by a column', () => {
+    const forms = useNewPageForms(sourceOf([], [{ ...column('status', 'select'), options: ['新', '舊'] }]), { paused: () => false })
+    forms.reset()
+    forms.main.selectTable('line')
+    forms.main.selectType('tabs')
+    const list = forms.pages.value[1]!
+
+    expect(forms.steps.value).toHaveLength(4)
+    expect([list.tabList, list.table, list.reference, list.directory, list.name, list.kind]).toEqual([true, 'line', true, 'line', 'LineList', 'list'])
+    expect(list.types.filter(item => !item.props.disabled).map(item => item.value)).toEqual(['list', 'profile', 'gallery', 'card'])
+    expect(forms.valid.value).toBe(true)
+    expect(forms.requestOf()).toMatchObject({
+      kind: 'tabs',
+      directory: 'line',
+      name: 'tabs',
+      source: { kind: 'column', table: 'line', column: 'status', tabs: null, list: { directory: 'line', name: 'LineList', layout: 'list', view: { title: 'name' } } },
+    })
+
+    forms.main.editColumnTabs({ list: 'vue-build/src/pages/line/_ref/StatusList.vue' })
+    expect(forms.steps.value).toHaveLength(2)
+    forms.main.editColumnTabs({ list: null })
+    expect(forms.pages.value[1]).toBe(list)
+  })
+
+  it('leaves out the file of the tab page for the new list', () => {
+    const forms = useNewPageForms(sourceOf([], [{ ...column('status', 'select'), options: ['新', '舊'] }]), { paused: () => false })
+    forms.reset()
+    forms.main.selectTable('line')
+    forms.main.selectType('tabs')
+    forms.main.selectReference(true)
+    forms.main.editName('LineList')
+
+    expect(forms.pages.value[1]!.nameError).toContain('已使用此檔名')
   })
 
   it('keeps the pages while paused', () => {

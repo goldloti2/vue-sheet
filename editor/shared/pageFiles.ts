@@ -86,7 +86,29 @@ export interface ChartPageRequest extends PageRequestBase {
   chart: ChartSpec
 }
 
-/** 頁籤頁：每個頁籤為一個現有的頁面。不屬於任何表 */
+/** 新的頁籤用列表：寫入資料夾的 _ref/ */
+export interface TabListRequest {
+  directory: string
+  name: string
+  layout: ListLayout
+  view: ViewSelection
+}
+
+/** 頁籤頁的頁籤：每個頁籤為一個現有的頁面，或依欄位的值分頁籤，各頁籤為同一個列表 */
+export type TabsSource
+  = | { kind: 'pages', tabs: TabRequest[] }
+    | {
+      kind: 'column'
+      /** 列出的表，與頁籤頁所在的資料夾無關 */
+      table: string
+      column: string
+      /** select 自訂的選項（null 為全部的選項），或 boolean 的是與否的名稱 */
+      tabs: string[] | null
+      /** 現有的頁籤用列表的路徑，或新的列表 */
+      list: string | TabListRequest
+    }
+
+/** 頁籤頁。不屬於任何表 */
 export interface TabsPageRequest {
   kind: 'tabs'
   /** pages/ 中的資料夾名稱：表的資料夾或獨立頁面的資料夾 */
@@ -97,7 +119,7 @@ export interface TabsPageRequest {
   title: string
   /** 引用畫面：寫入 _ref/，沒有網址 */
   reference: boolean
-  tabs: TabRequest[]
+  source: TabsSource
 }
 
 export type NewPageRequest = ListPageRequest | DetailPageRequest | ChildPageRequest | ChartPageRequest | TabsPageRequest

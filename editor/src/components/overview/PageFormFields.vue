@@ -3,6 +3,7 @@
   import { computed } from 'vue'
   import { relationKey } from '@/composables/usePageForm'
   import ChartFields from './ChartFields.vue'
+  import ColumnTabsFields from './ColumnTabsFields.vue'
   import TabPagesFields from './TabPagesFields.vue'
   import ViewPositionFields from './ViewPositionFields.vue'
 
@@ -24,10 +25,10 @@
 
 <template>
   <div v-if="part === 'basic'" class="page-form-fields">
-    <!-- 固定的展開頁不可修改表、展開頁與子表。選擇表之前，資料夾、檔名與展開頁停用 -->
+    <!-- 固定的展開頁不可修改表、展開頁與子表。頁籤用列表不可修改表、引用畫面與展開頁。選擇表之前，資料夾、檔名與展開頁停用 -->
     <v-select
       density="compact"
-      :disabled="disabled || form.fixed"
+      :disabled="disabled || form.fixed || form.tabList"
       hide-details
       :items="form.tables"
       label="表"
@@ -107,7 +108,7 @@
     <v-checkbox
       v-else
       density="compact"
-      :disabled="disabled || !referable"
+      :disabled="disabled || !referable || form.tabList"
       hide-details
       label="引用畫面（沒有網址）"
       :model-value="form.reference && referable"
@@ -117,7 +118,7 @@
     <!-- 沒有子表或類型為詳細頁、圖表、頁籤頁時停用 -->
     <v-checkbox
       density="compact"
-      :disabled="disabled || form.fixed || form.relations.length === 0 || form.type === 'header' || form.type === 'chart' || form.type === 'tabs'"
+      :disabled="disabled || form.fixed || form.tabList || form.relations.length === 0 || form.type === 'header' || form.type === 'chart' || form.type === 'tabs'"
       hide-details
       label="展開頁"
       :model-value="form.expanded"
@@ -184,7 +185,24 @@
         <v-divider />
       </div>
 
-      <TabPagesFields :disabled="disabled" :tabs="form.tabs" @update:tabs="form.editTabs" />
+      <!-- 整個頁籤頁一種來源 -->
+      <v-radio-group
+        class="page-form-fields__source"
+        density="compact"
+        :disabled="disabled"
+        hide-details
+        inline
+        label="頁籤來源"
+        :model-value="form.tabSource"
+        @update:model-value="form.selectTabSource"
+      >
+        <v-radio label="欄位" value="column" />
+        <v-radio label="現有頁面" value="pages" />
+      </v-radio-group>
+
+      <ColumnTabsFields v-if="form.tabSource === 'column'" :disabled="disabled" :form="form" />
+
+      <TabPagesFields v-else :disabled="disabled" :tabs="form.tabs" @update:tabs="form.editTabs" />
 
       <p v-if="form.contentError" class="text-body-small text-error">{{ form.contentError }}</p>
     </template>
@@ -226,6 +244,10 @@
 .page-form-fields__section-label {
   flex: none;
   white-space: nowrap;
+}
+
+.page-form-fields__source :deep(.v-selection-control-group) {
+  column-gap: 1em;
 }
 
 .page-form-fields__code :deep(input) {

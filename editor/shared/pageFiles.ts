@@ -94,6 +94,14 @@ export interface TabListRequest {
   view: ViewSelection
 }
 
+/** 複製列表頁而成的頁籤用列表：寫入資料夾的 _ref/，內容取自 from */
+export interface CopiedListRequest {
+  directory: string
+  name: string
+  /** 原頁的路徑 */
+  from: string
+}
+
 /** 頁籤頁的頁籤：每個頁籤為一個現有的頁面，或依欄位的值分頁籤，各頁籤為同一個列表 */
 export type TabsSource
   = | { kind: 'pages', tabs: TabRequest[] }
@@ -104,8 +112,8 @@ export type TabsSource
       column: string
       /** select 自訂的選項（null 為全部的選項），或 boolean 的是與否的名稱 */
       tabs: string[] | null
-      /** 現有的頁籤用列表的路徑，或新的列表 */
-      list: string | TabListRequest
+      /** 現有的頁籤用列表的路徑、新的列表，或複製列表頁而成的列表 */
+      list: string | TabListRequest | CopiedListRequest
     }
 
 /** 頁籤頁。不屬於任何表 */
@@ -120,6 +128,33 @@ export interface TabsPageRequest {
   /** 引用畫面：寫入 _ref/，沒有網址 */
   reference: boolean
   source: TabsSource
+}
+
+/** 可以加入頁籤頁的列表頁（原頁），由服務讀取 */
+export interface TabOrigin {
+  path: string
+  /** useListPage 列出的表 */
+  table: string
+  /** 原頁所在的資料夾與檔名，不含 .vue */
+  directory: string
+  name: string
+  /** <route> 的標題。沒有時為空白 */
+  title: string
+  /** ListPage 的 item。不是列表的版面時為 null */
+  layout: ListLayout | null
+  /** 原頁已有的名稱：最上層宣告的名稱、prop 與 match 中的 key，不能作為新的 prop */
+  names: string[]
+  /** 匯入原頁的檔案 */
+  importers: string[]
+}
+
+/** 可以加入頁籤頁的路徑：pages/資料夾/檔名.vue，路徑中沒有 _ref 與 [ ]。內容的條件由服務檢查 */
+export function isTabOriginPath (path: string): boolean {
+  if (!path.startsWith(PAGES_DIR) || !path.endsWith('.vue')) {
+    return false
+  }
+  const parts = path.slice(PAGES_DIR.length).split('/')
+  return parts.length === 2 && parts[0] !== '_ref' && !path.includes('[')
 }
 
 export type NewPageRequest = ListPageRequest | DetailPageRequest | ChildPageRequest | ChartPageRequest | TabsPageRequest

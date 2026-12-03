@@ -1,4 +1,4 @@
-import type { ChildBlockRequest, NewPageRequest } from '../../shared/pageFiles'
+import type { ChildBlockRequest, NewPageRequest, TabOrigin } from '../../shared/pageFiles'
 import type { PageForm, PageFormSource, PagePart } from './usePageForm'
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { defaultPageTitle } from '../../shared/pageFiles'
@@ -10,7 +10,7 @@ export interface PageStep {
   part: PagePart
 }
 
-// 新增頁面的小視窗的各頁：先為要新增的頁面，再為詳細頁勾選的每個新的展開頁，或頁籤頁的新的頁籤用列表，每個頁面兩頁
+// 新增頁面的小視窗的各頁：先為要新增的頁面，再為詳細頁勾選的每個新的展開頁，或頁籤頁的新的頁籤用列表，每個頁面兩頁。複製原頁的頁籤用列表只有第一頁
 export function useNewPageForms (source: PageFormSource, options: { paused: () => boolean }) {
   const main = reactive(usePageForm(source, options))
   // 新的展開頁的表單，依子表區塊的順序
@@ -55,14 +55,19 @@ export function useNewPageForms (source: PageFormSource, options: { paused: () =
   // 依欄位分頁籤且新增列表時，列表的表
   const tabListTable = computed(() => main.kind === 'tabs' && main.tabSource === 'column' && main.columnTabs.list === null ? main.columnTabs.table : null)
 
+  // 列表的表單。加入頁籤頁時複製原頁
+  function createTabList (table: string): void {
+    const form = reactive(usePageForm(source, { ...options, tabList: { table, origin: main.origin ?? undefined }, takenFiles: () => [main.file] }))
+    form.reset()
+    tabList.value = { table, form }
+  }
+
   // 換表時，列表的表單改為新表的預設值。建立中不改變
   watch(tabListTable, table => {
     if (options.paused() || table === null || tabList.value?.table === table) {
       return
     }
-    const form = reactive(usePageForm(source, { ...options, tabList: { table }, takenFiles: () => [main.file] }))
-    form.reset()
-    tabList.value = { table, form }
+    createTabList(table)
   }, { flush: 'sync' })
 
   const pages = computed<PageForm[]>(() => [
@@ -70,16 +75,23 @@ export function useNewPageForms (source: PageFormSource, options: { paused: () =
     ...children.value.map(entry => entry.form),
     ...tabList.value !== null && tabList.value.table === tabListTable.value ? [tabList.value.form] : [],
   ])
-  // 每個頁面兩頁：第一頁為表、檔名與標題，第二頁為示意圖、圖表或頁籤
-  const steps = computed<PageStep[]>(() => pages.value.flatMap(form => [{ form, part: 'basic' as const }, { form, part: 'content' as const }]))
+  // 每個頁面兩頁：第一頁為表、檔名與標題，第二頁為示意圖、圖表或頁籤。複製原頁的列表沒有第二頁
+  const steps = computed<PageStep[]>(() => pages.value.flatMap(form => [
+    { form, part: 'basic' as const },
+    ...form.copied ? [] : [{ form, part: 'content' as const }],
+  ]))
   const current = computed(() => steps.value[step.value] ?? { form: main, part: 'basic' as const })
   const currentValid = computed(() => current.value.part === 'basic' ? current.value.form.basicValid : current.value.form.contentValid)
   const last = computed(() => step.value >= steps.value.length - 1)
   const valid = computed(() => pages.value.every(page => page.valid))
 
-  function reset (): void {
+  /** 清空輸入。origin 為加入頁籤頁的原頁 */
+  function reset (origin: TabOrigin | null = null): void {
     tabList.value = null
-    main.reset()
+    main.reset(origin)
+    if (tabListTable.value !== null && tabList.value === null) {
+      createTabList(tabListTable.value)
+    }
     step.value = 0
   }
 

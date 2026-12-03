@@ -40,6 +40,7 @@ import { planKeyRename } from './schema/renameKey.ts'
 import { SchemaEditError } from './schema/schemaEdits.ts'
 import { parseSchema } from './schema/schemaModel.ts'
 import { applySchemaEdits, codeContext } from './schema/schemaService.ts'
+import { readTabOrigin } from './tabConversion.ts'
 import { createMockCsv, createTable, deleteTable } from './tables.ts'
 import { readTableSummaries } from './tableSummaries.ts'
 import { readTabCandidates } from './tabPages.ts'
@@ -244,6 +245,10 @@ export function editorService ({ root }: ServiceOptions): Plugin {
           return [200, await createPage({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format }, body)]
         },
         'GET /page/tab-candidates': async () => [200, await readTabCandidates({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format })],
+        'POST /page/tab-origin': async req => {
+          const body = await json<{ path: string }>(req)
+          return [200, await readTabOrigin({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root }, body.path)]
+        },
         'POST /page/deletion': async req => {
           const body = await json<{ path: string }>(req)
           return [200, await planPageDeletion({ ts: await loadTypeScript(vueBuildRoot), sfc: await loadSfcParser(vueBuildRoot), root, format: checks.format }, body.path)]

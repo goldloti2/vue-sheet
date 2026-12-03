@@ -1,6 +1,6 @@
 import type { TableSummary } from '../../shared/api'
 import type { ChartSpec } from '../../shared/chartPages'
-import type { ChildBlockRequest, ChildRelation, ListLayout, NewPageRequest, PageFolder, PageKind, TabListRequest, TabsSource, ViewLayout, ViewSelection } from '../../shared/pageFiles'
+import type { ChildBlockRequest, ChildRelation, CopiedListRequest, ListLayout, NewPageRequest, PageFolder, PageKind, TabListRequest, TabOrigin, TabsSource, ViewLayout, ViewSelection } from '../../shared/pageFiles'
 import type { TabInput } from '../../shared/tabPages'
 import type { UnwrapNestedRefs } from 'vue'
 import { computed, shallowRef } from 'vue'
@@ -22,7 +22,7 @@ import {
   VIEW_LAYOUTS,
   viewError,
 } from '../../shared/pageFiles'
-import { BOOLEAN_TAB_NAMES, columnTabsError, MIN_TABS, tabColumnsOf, tabsError } from '../../shared/tabPages'
+import { BOOLEAN_TAB_NAMES, columnTabsError, MIN_TABS, originNameError, tabColumnsOf, tabsError } from '../../shared/tabPages'
 
 /** 頁面的表單讀取的專案狀態，通常為檔案的 store */
 export interface PageFormSource {
@@ -36,8 +36,8 @@ export interface PageFormOptions {
   paused?: () => boolean
   /** 固定為這張表的這條關聯的展開頁，不可修改表、展開頁與子表 */
   fixed?: { table: string, relation: ChildRelation }
-  /** 固定為這張表的頁籤用列表：引用畫面的列表，不可修改表、引用畫面與展開頁 */
-  tabList?: { table: string }
+  /** 固定為這張表的頁籤用列表：引用畫面的列表，不可修改表、引用畫面與展開頁。有 origin 時複製原頁，類型固定為原頁的版面，沒有示意圖 */
+  tabList?: { table: string, origin?: TabOrigin }
   /** 同一次新增中其他頁面的檔案 */
   takenFiles?: () => readonly string[]
 }
@@ -125,9 +125,12 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
   const tabSource = shallowRef<TabSource>('pages')
   const columnTabs = shallowRef<ColumnTabsInput>(columnTabsOf(null))
   const tabs = shallowRef<readonly TabRow[]>(emptyTabs())
+  // 加入頁籤頁的原頁：表、類型與頁籤來源固定，頁籤用列表複製原頁
+  const origin = shallowRef<TabOrigin | null>(null)
 
-  // 固定的展開頁改為其預設值
-  function reset (): void {
+  // 固定的展開頁改為其預設值。value 為加入頁籤頁的原頁
+  function reset (value: TabOrigin | null = null): void {
+    origin.value = value
     type.value = 'list'
     expanded.value = false
     table.value = null
@@ -159,8 +162,17 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
       table.value = options.tabList.table
       directory.value = options.tabList.table
       reference.value = true
+      type.value = options.tabList.origin?.layout ?? 'list'
       applyNameDefaults()
       resetView()
+    }
+    if (value) {
+      table.value = value.table
+      directory.value = value.directory
+      type.value = 'tabs'
+      applyNameDefaults()
+      tabSource.value = 'column'
+      columnTabs.value = columnTabsOf(value.table)
     }
   }
 
@@ -184,6 +196,9 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
   // 展開頁與頁籤用列表沒有詳細頁、圖表與頁籤頁的類型。不屬於任何表時只有頁籤頁
   const NOT_EXPANDED: ReadonlySet<string> = new Set(['header', 'chart', 'tabs'])
   const tabList = options.tabList !== undefined
+  // 複製原頁的頁籤用列表。類型固定，讀不到原頁的版面時不顯示類型
+  const copied = options.tabList?.origin !== undefined
+  const typeShown = !copied || options.tabList!.origin!.layout !== null
   const types = computed(() => [...Object.entries(VIEW_LAYOUTS).map(([value, { title }]) => ({ value, title })), { value: 'chart', title: 'chart' }, { value: 'tabs', title: 'tabs' }]
     .map(item => ({
       ...item,
@@ -210,6 +225,8 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
   // 新頁面所在的資料夾與檔案
   const pageDirectory = computed(() => directoryShown.value ? directory.value : table.value ?? '')
   const file = computed(() => pageFileOf(pageDirectory.value, name.value, folder.value))
+  // 頁籤頁的檔案為原頁，取代原頁
+  const replacing = computed(() => origin.value !== null && file.value === origin.value.path)
   // 資料夾的選單：所選的表、其他表，再為現有的獨立頁面的資料夾
   const directoryItems = computed(() => {
     const keys = source.tableOrder.filter(key => source.tables[key])
@@ -258,9 +275,14 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     const dir = pageDirectory.value
     const base = table.value ?? dir
     const tableFolder = source.tables[dir] !== undefined
-    const value = dir === '' || directoryError(dir, source.paths) !== null
-      ? ''
-      : defaultPageName(dir, folder.value, source.paths, kind.value === 'chart' || kind.value === 'tabs' ? kind.value : 'list', base, tableFolder)
+    // 加入頁籤頁時為原頁的檔名加 Tabs
+    const originName = origin.value === null ? null : `${origin.value.name}Tabs`
+    let value = ''
+    if (dir !== '' && directoryError(dir, source.paths) === null) {
+      value = originName === null
+        ? defaultPageName(dir, folder.value, source.paths, kind.value === 'chart' || kind.value === 'tabs' ? kind.value : 'list', base, tableFolder)
+        : (source.paths.includes(pageFileOf(dir, originName, folder.value)) ? '' : originName)
+    }
     name.value = taken(value) ? '' : value
   }
 
@@ -280,7 +302,7 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     }
     applyNameDefault()
     if (!titleEdited.value) {
-      title.value = key === null ? '' : defaultPageTitle(kind.value, summary.value?.label ?? key)
+      title.value = origin.value?.title ?? (key === null ? '' : defaultPageTitle(kind.value, summary.value?.label ?? key))
     }
   }
 
@@ -471,6 +493,9 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     if (taken(name.value)) {
       return '同一次新增中的其他頁面已使用此檔名。'
     }
+    if (replacing.value) {
+      return null
+    }
     return kind.value === 'child'
       ? childPageNameError(table.value!, name.value, source.paths)
       : pageNameError(pageDirectory.value, name.value, folder.value, source.paths)
@@ -483,7 +508,11 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     if (folder.value === 'row') {
       return `/${table.value}/:id${name.value === 'index' ? '' : `/${name.value}`}`
     }
-    return reference.value ? `${pageDirectory.value}/_ref/${name.value}.vue` : routeOfPage(pageFileOf(pageDirectory.value, name.value, 'table')) ?? ''
+    if (reference.value) {
+      return `${pageDirectory.value}/_ref/${name.value}.vue`
+    }
+    const route = routeOfPage(pageFileOf(pageDirectory.value, name.value, 'table')) ?? ''
+    return replacing.value ? `${route}（取代原頁）` : route
   })
   // 第一頁：表、子表、資料夾、檔名與標題
   const basicValid = computed(() => chosen.value
@@ -494,8 +523,16 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     && (folder.value === 'reference' || title.value.trim() !== ''))
   // 第二頁的問題：頁籤，或示意圖的各位置與圖表
   const contentError = computed(() => {
+    if (copied) {
+      return null
+    }
     if (kind.value === 'tabs') {
-      return tabSource.value === 'pages' ? tabsError(tabs.value) : columnTabsError(tabColumn.value, columnTabValues.value, columnTabs.value.list === null)
+      if (tabSource.value === 'pages') {
+        return tabsError(tabs.value)
+      }
+      const key = columnTabs.value.column
+      return columnTabsError(tabColumn.value, columnTabValues.value, columnTabs.value.list === null && origin.value === null)
+        ?? (origin.value !== null && key !== null ? originNameError(key, origin.value.names) : null)
     }
     if (sketchSummary.value === null) {
       return '請選擇表。'
@@ -509,8 +546,8 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
   const contentValid = computed(() => contentError.value === null)
   const valid = computed(() => basicValid.value && contentValid.value)
 
-  // 頁籤頁的頁籤。list 為新增的頁籤用列表
-  function tabsSourceOf (list: TabListRequest | null): TabsSource {
+  // 頁籤頁的頁籤。list 為新增或複製原頁的頁籤用列表
+  function tabsSourceOf (list: TabListRequest | CopiedListRequest | null): TabsSource {
     if (tabSource.value === 'pages') {
       return { kind: 'pages', tabs: tabs.value.map(tab => ({ page: tab.page!, name: tab.name.trim() })) }
     }
@@ -518,8 +555,8 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     return { kind: 'column', table: key!, column: column!, tabs: columnTabValues.value, list: path ?? list! }
   }
 
-  /** 送出的請求。須先選擇表或「（不屬於任何表）」。children 為詳細頁的子表區塊，list 為新增的頁籤用列表 */
-  function requestOf (children: ChildBlockRequest[] = [], list: TabListRequest | null = null): NewPageRequest {
+  /** 送出的請求。須先選擇表或「（不屬於任何表）」。children 為詳細頁的子表區塊，list 為新增或複製原頁的頁籤用列表 */
+  function requestOf (children: ChildBlockRequest[] = [], list: TabListRequest | CopiedListRequest | null = null): NewPageRequest {
     const value = type.value
     if (value === 'tabs') {
       return {
@@ -559,8 +596,11 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     return { child, ref, name: name.value, title: title.value.trim(), page: { layout: type.value as ListLayout, view: view.value } }
   }
 
-  /** 作為新的頁籤用列表。須為頁籤用列表的表單 */
-  function tabListOf (): TabListRequest {
+  /** 作為新的頁籤用列表，或複製原頁的列表。須為頁籤用列表的表單 */
+  function tabListOf (): TabListRequest | CopiedListRequest {
+    if (copied) {
+      return { directory: pageDirectory.value, name: name.value, from: options.tabList!.origin!.path }
+    }
     return { directory: pageDirectory.value, name: name.value, layout: type.value as ListLayout, view: view.value }
   }
 
@@ -581,6 +621,7 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     tabSource,
     columnTabs,
     tabs,
+    origin,
     viewLayout,
     tables,
     tableChoice,
@@ -594,6 +635,7 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     directoryShown,
     pageDirectory,
     file,
+    replacing,
     directoryItems,
     directoryMessage,
     sketchSummary,
@@ -601,6 +643,8 @@ export function usePageForm (source: PageFormSource, options: PageFormOptions = 
     hasDetail,
     fixed,
     tabList,
+    copied,
+    typeShown,
     tabTableItems,
     tabColumnItems,
     tabColumn,

@@ -25,10 +25,10 @@
 
 <template>
   <div v-if="part === 'basic'" class="page-form-fields">
-    <!-- 固定的展開頁不可修改表、展開頁與子表。頁籤用列表不可修改表、引用畫面與展開頁。選擇表之前，資料夾、檔名與展開頁停用 -->
+    <!-- 固定的展開頁不可修改表、展開頁與子表。頁籤用列表不可修改表、引用畫面與展開頁。加入頁籤頁時不可修改表、類型與引用畫面。選擇表之前，資料夾、檔名與展開頁停用 -->
     <v-select
       density="compact"
-      :disabled="disabled || form.fixed || form.tabList"
+      :disabled="disabled || form.fixed || form.tabList || form.origin !== null"
       hide-details
       :items="form.tables"
       label="表"
@@ -37,9 +37,11 @@
       @update:model-value="form.selectTable"
     />
 
+    <!-- 複製原頁的列表的類型固定為原頁的版面 -->
     <v-select
+      v-if="form.typeShown"
       density="compact"
-      :disabled="disabled"
+      :disabled="disabled || form.copied || form.origin !== null"
       hide-details
       :items="form.types"
       label="類型"
@@ -108,7 +110,7 @@
     <v-checkbox
       v-else
       density="compact"
-      :disabled="disabled || !referable || form.tabList"
+      :disabled="disabled || !referable || form.tabList || form.origin !== null"
       hide-details
       label="引用畫面（沒有網址）"
       :model-value="form.reference && referable"
@@ -185,11 +187,11 @@
         <v-divider />
       </div>
 
-      <!-- 整個頁籤頁一種來源 -->
+      <!-- 整個頁籤頁一種來源。加入頁籤頁時固定為欄位 -->
       <v-radio-group
         class="page-form-fields__source"
         density="compact"
-        :disabled="disabled"
+        :disabled="disabled || form.origin !== null"
         hide-details
         inline
         label="頁籤來源"

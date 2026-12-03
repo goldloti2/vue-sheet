@@ -5,7 +5,7 @@ import type { AppConfigEditRequest, AppConfigEditResult, AppConfigModel } from '
 import type { ChecksSnapshot } from '../shared/checks'
 import type { ConfigEditRequest, ConfigEditResult, ConfigModel } from '../shared/configGs'
 import type { NavigationEditRequest, NavigationEditResult, NavigationModel } from '../shared/navigationForm'
-import type { DeletePageResult, NewPageRequest, NewPageResult, PageDeletion } from '../shared/pageFiles'
+import type { DeletePageResult, NewPageRequest, NewPageResult, PageDeletion, TabOrigin } from '../shared/pageFiles'
 import type { PreviewDraft, PreviewSource, PreviewStatus } from '../shared/preview'
 import type { RegistryEditRequest, RegistryEditResult, RegistryModel } from '../shared/registry'
 import type { CodeContext, CodeContextRequest, KeyRenameRequest, KeyRenameResult, SchemaEditRequest, SchemaEditResult, SchemaModel, SchemaTypes } from '../shared/schema'
@@ -95,6 +95,10 @@ export function createPage (body: NewPageRequest): Promise<NewPageResult> {
 
 export function fetchTabCandidates (): Promise<TabCandidate[]> {
   return request('/api/page/tab-candidates')
+}
+
+export function readTabOrigin (path: string): Promise<TabOrigin> {
+  return postJson('/api/page/tab-origin', { path })
 }
 
 export function planPageDeletion (path: string): Promise<PageDeletion> {

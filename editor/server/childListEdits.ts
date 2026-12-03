@@ -8,7 +8,7 @@ const CHILD_LIST_MODULE = '@/components/ui/page/ChildList.vue'
 
 // @vue/compiler-dom 的節點種類
 export const ELEMENT = 1
-const ATTRIBUTE = 6
+export const ATTRIBUTE = 6
 export const DIRECTIVE = 7
 // 元素的 tagType：<template>
 export const TEMPLATE_TAG = 3

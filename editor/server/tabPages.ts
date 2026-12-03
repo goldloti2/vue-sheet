@@ -1,7 +1,8 @@
-// 頁籤頁：可以作為頁籤的現有頁面、由範本建立頁籤頁（現有的頁面或依欄位），以及刪除頁面時移除其頁籤
+// 頁籤頁：可以作為頁籤的現有頁面、由範本建立頁籤頁（現有的頁面或依欄位，列表可複製列表頁），以及刪除頁面時移除其頁籤
 import type { NewPageResult, TabsPageRequest, TabsSource } from '../shared/pageFiles.ts'
 import type { TabCandidate, TabRequest } from '../shared/tabPages.ts'
 import type { SfcParser, TemplateNode, TextEdit } from './childListEdits.ts'
+import type { CopiedList } from './tabConversion.ts'
 import type { ProjectTools } from './templates.ts'
 import type { TypeScript } from './vueBuild.ts'
 import type TS from 'typescript'
@@ -24,8 +25,9 @@ import { readProjectFile } from './files.ts'
 import { readHasAction, tabListTemplateOf, tabListText } from './listPages.ts'
 import { listProjectFiles } from './projectFiles.ts'
 import { SchemaEditError } from './schema/schemaEdits.ts'
+import { copiedListOf } from './tabConversion.ts'
 import { readTableSummary } from './tableSummaries.ts'
-import { fromTemplate, readTemplate, replaceOnce, routeText, writeOrFail } from './templates.ts'
+import { fromTemplate, readTemplate, replaceOnce, routeText, routeTitleOf, writeOrFail } from './templates.ts'
 
 const TAB_PAGE_MODULE = '@/components/ui/panel/TabPage.vue'
 
@@ -91,12 +93,6 @@ function readScript (ts: TypeScript, code: string): ScriptInfo {
   }
   visit(source)
   return info
-}
-
-// <route> 中的 title
-function routeTitleOf (text: string): string | null {
-  const route = /<route[^>]*>([\s\S]*?)<\/route>/.exec(text)?.[1]
-  return route === undefined ? null : /\btitle:\s*(['"])(.*?)\1/.exec(route)?.[2] ?? null
 }
 
 /** 可以作為頁籤的頁面：模板中沒有 TabPage，且沒有必填的 prop 或 v-model。不可時為 null */
@@ -175,22 +171,27 @@ export function columnTabsPageText (template: string, request: TabsPageRequest, 
   return replaceOnce(text, /:tabs="statusTabs"/, () => `:tabs="${attributeText(literalText(tabs))}"`)
 }
 
-// 依欄位分頁籤：先寫入新的列表，再寫入頁籤頁。現有的列表須仍可作為此欄位的頁籤用列表
+// 依欄位分頁籤：先寫入新的列表，再寫入頁籤頁，最後寫入匯入原頁的檔案。現有的列表須仍可作為此欄位的頁籤用列表。複製原頁的列表可取代原頁
 async function createColumnTabsPage (tools: TabPageTools, request: TabsPageRequest, input: ColumnSource, file: string, paths: readonly string[]): Promise<NewPageResult> {
   const { ts, root } = tools
   const schema = await readProjectFile(root, schemaFileOf(input.table))
   const summary = schema === null ? null : readTableSummary(ts, schema.text)
   const column = summary?.columns.find(item => item.key === input.column)
   const source: ColumnSource = { ...input, tabs: column?.type === 'boolean' ? (input.tabs?.map(tab => tab.trim()) ?? null) : input.tabs }
-  failOn(summary === null ? `找不到表 ${input.table}。` : columnTabsError(column, source.tabs, typeof source.list !== 'string'))
+  const newList = typeof source.list !== 'string' && !('from' in source.list)
+  failOn(summary === null ? `找不到表 ${input.table}。` : columnTabsError(column, source.tabs, newList))
 
   let list: { file: string, text: string } | null = null
+  let copied: CopiedList | null = null
   if (typeof source.list === 'string') {
     const path = source.list
     const candidates = await readTabCandidates(tools)
     failOn(candidates.some(candidate => candidate.path === path && isTabListFor(candidate, source.table, source.column))
       ? null
       : `${path} 不是列出 ${source.table}、有 ${source.column} 這個 prop 的引用畫面。`)
+  } else if ('from' in source.list) {
+    copied = await copiedListOf(tools, source.table, column!, source.list, file, paths)
+    list = copied
   } else {
     const { directory, name, layout, view } = source.list
     const listFile = pageFileOf(directory, name, 'reference')
@@ -203,21 +204,34 @@ async function createColumnTabsPage (tools: TabPageTools, request: TabsPageReque
   }
 
   const text = columnTabsPageText(await readTemplate(root, 'pages/tab-list.vue'), request, source, column!.type === 'boolean', list?.file ?? source.list as string)
+  const pageHash = copied?.pageHash ?? null
   if (list !== null) {
     await writeOrFail(tools, list.file, list.text, null)
   }
-  await writeOrFail(tools, file, text, null)
+  await writeOrFail(tools, file, text, pageHash)
+  for (const importer of copied?.importers ?? []) {
+    await writeOrFail(tools, importer.file, importer.text, importer.hash)
+  }
+  if (pageHash !== null) {
+    return { created: [list!.file], edited: [file, ...copied!.importers.map(importer => importer.file)], notice: null }
+  }
   return { created: [file, ...list === null ? [] : [list.file]], edited: [], notice: null }
 }
 
-/** 建立頁籤頁。所選的頁面須仍可作為頁籤 */
+// 複製原頁的列表的原頁。其他來源為 null
+function originPathOf (source: TabsSource): string | null {
+  return source.kind === 'column' && typeof source.list !== 'string' && 'from' in source.list ? source.list.from : null
+}
+
+/** 建立頁籤頁。所選的頁面須仍可作為頁籤。頁籤頁的檔案可為複製其列表的原頁，此時取代原頁 */
 export async function createTabsPage (tools: TabPageTools, input: TabsPageRequest): Promise<NewPageResult> {
   const request: TabsPageRequest = { ...input, title: input.reference ? '' : input.title.trim() }
   const paths = await listProjectFiles(tools.root)
   const folder = pageFolderOf(request)
   const file = pageFileOf(request.directory, request.name, folder)
+  const taken = originPathOf(request.source) === file ? paths.filter(path => path !== file) : paths
   failOn(directoryError(request.directory, paths)
-    ?? pageNameError(request.directory, request.name, folder, paths)
+    ?? pageNameError(request.directory, request.name, folder, taken)
     ?? (!request.reference && request.title === '' ? '請輸入標題。' : null))
   if (request.source.kind === 'column') {
     return createColumnTabsPage(tools, request, request.source, file, paths)

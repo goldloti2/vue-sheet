@@ -82,19 +82,28 @@ export function tabColumnsOf (summary: TableSummary): TableColumn[] {
 /** boolean 欄位的頁籤的名稱的預設值：是、否 */
 export const BOOLEAN_TAB_NAMES = ['是', '否'] as const
 
-// 新的頁籤用列表的範本（_ref/list.vue 與 _ref/card-list.vue）中宣告的名稱、JS 的保留字，以及不可作為 prop 的名稱。欄位的 key 為這些名稱時不能作為 prop
-const TAB_LIST_NAMES: ReadonlySet<string> = new Set([
-  'RowOf', 'ListPage', 'useActions', 'useListPage', 'defineView', 'defineCardView',
-  'extraMatch', 'match', 'rows', 'loading', 'error', 'selection', 'newAction', 'bulkDelete', 'edit', 'remove', 'view',
+// JS 的保留字，以及 Vue 不可作為 prop 的名稱
+const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do', 'else', 'enum', 'export', 'extends', 'false',
   'finally', 'for', 'function', 'if', 'implements', 'import', 'in', 'instanceof', 'interface', 'let', 'new', 'null', 'package', 'private', 'protected',
   'public', 'return', 'static', 'super', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'var', 'void', 'while', 'with', 'yield',
   'key', 'ref',
 ])
 
+// 新的頁籤用列表的範本（_ref/list.vue 與 _ref/card-list.vue）中宣告的名稱。欄位的 key 為這些名稱或保留字時不能作為 prop
+const TAB_LIST_NAMES: ReadonlySet<string> = new Set([
+  'RowOf', 'ListPage', 'useActions', 'useListPage', 'defineView', 'defineCardView',
+  'extraMatch', 'match', 'rows', 'loading', 'error', 'selection', 'newAction', 'bulkDelete', 'edit', 'remove', 'view',
+])
+
 /** 欄位的 key 為新的頁籤用列表中已有的名稱 */
 export function isTabListName (key: string): boolean {
-  return TAB_LIST_NAMES.has(key)
+  return TAB_LIST_NAMES.has(key) || RESERVED_NAMES.has(key)
+}
+
+/** 複製列表頁而成的列表不能以 key 作為 prop 時的原因：原頁已有的名稱或保留字。可以使用時為 null */
+export function originNameError (key: string, names: readonly string[]): string | null {
+  return names.includes(key) || RESERVED_NAMES.has(key) ? `原頁已有 ${key} 這個名稱，不能作為 prop。` : null
 }
 
 /**

@@ -17,8 +17,12 @@
   const NEW_LIST = '$new'
 
   const candidates = useTabCandidates()
-  // 新增列表，以及所選的表與欄位的頁籤用列表
+  // 新增列表，以及所選的表與欄位的頁籤用列表。加入頁籤頁時只有複製原頁
   const listItems = computed(() => {
+    const { origin } = props.form
+    if (origin !== null) {
+      return [{ value: NEW_LIST, title: '複製原頁', props: { subtitle: origin.path.slice(PAGES_DIR.length) } }]
+    }
     const { table, column } = props.form.columnTabs
     const lists = table === null || column === null ? [] : (candidates.value ?? []).filter(candidate => isTabListFor(candidate, table, column))
     return [
@@ -63,9 +67,10 @@
 
 <template>
   <div class="column-tabs-fields">
+    <!-- 加入頁籤頁時，表與頁籤列表來源固定 -->
     <v-select
       density="compact"
-      :disabled="disabled"
+      :disabled="disabled || form.origin !== null"
       hide-details
       :items="form.tabTableItems"
       label="表"
@@ -154,7 +159,7 @@
 
     <v-select
       density="compact"
-      :disabled="disabled || form.columnTabs.column === null"
+      :disabled="disabled || form.columnTabs.column === null || form.origin !== null"
       hide-details
       :items="listItems"
       label="頁籤列表來源"

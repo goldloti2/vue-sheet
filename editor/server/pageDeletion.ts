@@ -1,58 +1,18 @@
 // 刪除頁面：移除匯入此頁的子表區塊、頁籤與連到此頁的導覽項目，列出其他匯入此頁的檔案，立即寫入
 import type { DeletePageResult, PageDeletion } from '../shared/pageFiles.ts'
 import type { PageTools } from './pages.ts'
-import type { TypeScript } from './vueBuild.ts'
-import type TS from 'typescript'
 import { rm } from 'node:fs/promises'
-import path from 'node:path'
 import { NAVIGATION_FILE, pageRoutes } from '../shared/navigationForm.ts'
 import { isDeletablePage } from '../shared/pageFiles.ts'
 import { removeChildList } from './childListEdits.ts'
 import { readProjectFile } from './files.ts'
+import { readImporters } from './imports.ts'
 import { removeNavLinks } from './navigationForm.ts'
 import { absolutePath, listProjectFiles } from './projectFiles.ts'
 import { SchemaEditError } from './schema/schemaEdits.ts'
 import { removeEmptyFolders } from './tables.ts'
 import { removeTab } from './tabPages.ts'
 import { writeOrFail } from './templates.ts'
-
-const SRC_DIR = 'vue-build/src/'
-
-/** 匯入的路徑對應的檔案。@/ 與相對路徑以外為 null */
-export function resolveImport (from: string, specifier: string): string | null {
-  if (specifier.startsWith('@/')) {
-    return `${SRC_DIR}${specifier.slice('@/'.length)}`
-  }
-  if (specifier.startsWith('./') || specifier.startsWith('../')) {
-    return path.posix.join(path.posix.dirname(from), specifier)
-  }
-  return null
-}
-
-// 程式中 import、export from 與 import() 的路徑
-function importSpecifiers (ts: TypeScript, code: string): string[] {
-  const source = ts.createSourceFile('file.ts', code, ts.ScriptTarget.Latest, true)
-  const found: string[] = []
-  const visit = (node: TS.Node): void => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-      found.push(node.moduleSpecifier.text)
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) {
-      found.push(node.arguments[0].text)
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(source)
-  return found
-}
-
-// 檔案中的程式：.vue 為 <script> 與 <script setup>
-function scriptsOf ({ sfc }: PageTools, file: string, text: string): string[] {
-  if (!file.endsWith('.vue')) {
-    return [text]
-  }
-  const { descriptor } = sfc.parse(text)
-  return [descriptor.script?.content, descriptor.scriptSetup?.content].filter(content => content !== undefined)
-}
 
 interface DeletionWork {
   deletion: PageDeletion
@@ -72,7 +32,7 @@ function removalOf ({ sfc, ts }: PageTools, text: string, specifier: string): { 
 
 // 先算出全部的修改。不能刪除時拋出錯誤
 async function prepare (tools: PageTools, page: string): Promise<DeletionWork> {
-  const { ts, root } = tools
+  const { root } = tools
   if (!isDeletablePage(page)) {
     throw new SchemaEditError(`不能刪除 ${page}。`)
   }
@@ -82,20 +42,11 @@ async function prepare (tools: PageTools, page: string): Promise<DeletionWork> {
   }
   const deletion: PageDeletion = { path: page, removals: [], importers: [] }
   const writes: DeletionWork['writes'] = []
-  const candidates = paths.filter(file => file !== page && file.startsWith(SRC_DIR) && /\.(?:vue|ts)$/.test(file))
-  for (const file of candidates) {
-    const content = await readProjectFile(root, file)
-    if (content === null) {
-      continue
-    }
-    const specifiers = scriptsOf(tools, file, content.text).flatMap(code => importSpecifiers(ts, code)).filter(specifier => resolveImport(file, specifier) === page)
-    if (specifiers.length === 0) {
-      continue
-    }
-    const removal = specifiers.length === 1 && file.endsWith('.vue') ? removalOf(tools, content.text, specifiers[0]!) : null
+  for (const { file, text, hash, specifiers } of await readImporters(tools, page, paths)) {
+    const removal = specifiers.length === 1 && file.endsWith('.vue') ? removalOf(tools, text, specifiers[0]!) : null
     if (removal) {
       deletion.removals.push({ file, kind: removal.kind, titles: removal.titles })
-      writes.push({ file, text: removal.text, hash: content.hash })
+      writes.push({ file, text: removal.text, hash })
     } else {
       deletion.importers.push(file)
     }

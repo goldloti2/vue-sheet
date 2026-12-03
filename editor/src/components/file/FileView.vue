@@ -1,7 +1,8 @@
 <script lang="ts" setup>
   import type { EditorState } from '@codemirror/state'
-  import { mdiDeleteOutline, mdiOpenInApp } from '@mdi/js'
+  import { mdiDeleteOutline, mdiOpenInApp, mdiTab } from '@mdi/js'
   import { computed, shallowRef, watch } from 'vue'
+  import { readTabOrigin } from '@/api'
   import ConfigForm from '@/components/config/ConfigForm.vue'
   import NavigationForm from '@/components/navigation/NavigationForm.vue'
   import CsvForm from '@/components/overview/CsvForm.vue'
@@ -15,7 +16,7 @@
   import { CONFIG_FILE } from '../../../shared/configGs'
   import { FORM_ONLY_FILES, SETTINGS_PAGE } from '../../../shared/editorPages'
   import { NAVIGATION_FILE } from '../../../shared/navigationForm'
-  import { isDeletablePage } from '../../../shared/pageFiles'
+  import { isDeletablePage, isTabOriginPath } from '../../../shared/pageFiles'
   import { previewTargetOf } from '../../../shared/preview'
   import { isMockCsvFile, MOCK_TABLES_FILE } from '../../../shared/tableFiles'
   import { REGISTRY_FILE, tableKeyOf } from '../../../shared/tableKeys'
@@ -46,8 +47,24 @@
   const previewRunning = computed(() => preview.status?.state === 'running')
 
   // pages/ 中的頁面可以刪除，首頁與登入頁除外
-  const { deletingPage } = usePageDialogs()
+  const { deletingPage, newPageOpen, newPageOrigin } = usePageDialogs()
   const deletable = computed(() => file.value !== null && isDeletablePage(file.value.path))
+
+  // 有網址的列表頁可以加入頁籤頁。能否加入由服務判斷，不能時顯示原因
+  const tabOrigin = computed(() => file.value !== null && isTabOriginPath(file.value.path) && /\buseListPage\(/.test(file.value.text))
+  const readingOrigin = shallowRef(false)
+
+  async function addTabPage (path: string): Promise<void> {
+    readingOrigin.value = true
+    try {
+      newPageOrigin.value = await readTabOrigin(path)
+      newPageOpen.value = true
+    } catch (error) {
+      store.message = (error as Error).message
+    } finally {
+      readingOrigin.value = false
+    }
+  }
 
   // 表的 schema、兩個總覽、mock CSV、Config.gs 與 navigation.ts 有表單。各檔案共用同一個選擇。設定頁另外顯示
   const mode = shallowRef<ViewMode>('form')
@@ -136,6 +153,19 @@
         >
           <v-icon :icon="mdiOpenInApp" />
           <v-tooltip activator="parent" location="bottom" text="在預覽中開啟" />
+        </v-btn>
+
+        <v-btn
+          v-if="tabOrigin"
+          aria-label="加入頁籤頁"
+          class="mr-2"
+          icon
+          :loading="readingOrigin"
+          size="small"
+          @click="addTabPage(file!.path)"
+        >
+          <v-icon :icon="mdiTab" />
+          <v-tooltip activator="parent" location="bottom" text="加入頁籤頁" />
         </v-btn>
 
         <v-btn

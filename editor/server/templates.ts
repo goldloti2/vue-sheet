@@ -63,6 +63,12 @@ export function routeText (text: string, reference: boolean, title: string): str
   return reference ? replaceOnce(text, /^<route[^>]*>[\s\S]*?<\/route>\n+/m, () => '') : titleText(text, title)
 }
 
+/** <route> 中的 title。沒有時為 null */
+export function routeTitleOf (text: string): string | null {
+  const route = /<route[^>]*>([\s\S]*?)<\/route>/.exec(text)?.[1]
+  return route === undefined ? null : /\btitle:\s*(['"])(.*?)\1/.exec(route)?.[2] ?? null
+}
+
 export async function readRequired (root: string, filePath: string) {
   const file = await readProjectFile(root, filePath)
   if (!file) {

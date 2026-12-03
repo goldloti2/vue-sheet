@@ -4,15 +4,19 @@ import { useCleanCheck } from '@/composables/useCleanCheck'
 import { useFilesStore } from '@/stores/files'
 import { usePreviewStore } from '@/stores/preview'
 import { NAVIGATION_FILE } from '../../shared/navigationForm'
-import { detailPageFileOf } from '../../shared/pageFiles'
+import { detailPageFileOf, pageDirectoryOf, pageFileOf, pageFolderOf } from '../../shared/pageFiles'
 import { schemaFileOf } from '../../shared/tableFiles'
 import { actionsFileOf } from '../../shared/tableKeys'
 
-// 新增頁面時讀取或修改的檔案：列出的表（展開頁為子表）、展開頁的父表與詳細頁、詳細頁的各子表。頁籤頁只有依欄位分頁籤時有列出的表
+// 新增頁面時讀取或修改的檔案：列出的表（展開頁為子表）、展開頁的父表與詳細頁、詳細頁的各子表。頁籤頁只有依欄位分頁籤時有列出的表，以及複製的原頁
 function readFilesOf (request: NewPageRequest): string[] {
   if (request.kind === 'tabs') {
     const { source } = request
-    return source.kind === 'column' ? [schemaFileOf(source.table), actionsFileOf(source.table)] : []
+    if (source.kind !== 'column') {
+      return []
+    }
+    const origin = typeof source.list !== 'string' && 'from' in source.list ? [source.list.from] : []
+    return [schemaFileOf(source.table), actionsFileOf(source.table), ...origin]
   }
   const listed = request.kind === 'child' ? request.child : request.table
   const parent = request.kind === 'child' ? [schemaFileOf(request.table), ...request.insert ? [detailPageFileOf(request.table)] : []] : []
@@ -26,9 +30,9 @@ export function usePageFiles () {
   const preview = usePreviewStore()
   const { checkClean } = useCleanCheck()
 
-  /** 建立成功時開啟新頁面，回傳 true */
-  async function create (request: NewPageRequest): Promise<boolean> {
-    if (!checkClean(readFilesOf(request), '新增頁面')) {
+  /** 建立成功時開啟新頁面，回傳 true。others 為一併修改的其他檔案 */
+  async function create (request: NewPageRequest, others: readonly string[] = []): Promise<boolean> {
+    if (!checkClean([...readFilesOf(request), ...others], '新增頁面')) {
       return false
     }
     let result: NewPageResult
@@ -38,12 +42,14 @@ export function usePageFiles () {
       files.message = (error as Error).message
       return false
     }
-    await files.open(result.created[0]!)
+    // 頁籤頁取代原頁時，新頁面不在 created 中
+    const page = pageFileOf(pageDirectoryOf(request), request.name, pageFolderOf(request))
+    await files.open(page)
     if (result.notice !== null) {
       files.message = result.notice
     }
     if (preview.openCreatedPages) {
-      preview.openPage(result.created[0]!)
+      preview.openPage(page)
     }
     return true
   }

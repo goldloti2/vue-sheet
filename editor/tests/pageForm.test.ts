@@ -1,4 +1,5 @@
 import type { TableSummary } from '../shared/api'
+import type { TabOrigin } from '../shared/pageFiles'
 import type { PageFormSource } from '../src/composables/usePageForm'
 import { describe, expect, it } from 'vitest'
 import { reactive, shallowRef } from 'vue'
@@ -540,6 +541,72 @@ describe('useNewPageForms', () => {
     forms.main.editName('LineList')
 
     expect(forms.pages.value[1]!.nameError).toContain('已使用此檔名')
+  })
+
+  describe('a tab page for a list page', () => {
+    const ORIGIN = pageFileOf('line', 'index', 'table')
+    const origin: TabOrigin = { path: ORIGIN, table: 'line', directory: 'line', name: 'index', title: '全部明細', layout: 'profile', names: ['rows', 'status'], importers: [] }
+    const columns = [{ ...column('status', 'select'), options: ['新', '舊'] }, { ...column('kind', 'select'), options: ['甲', '乙'] }]
+
+    function originForms (paths: string[] = [ORIGIN]) {
+      const forms = useNewPageForms(sourceOf(paths, columns), { paused: () => false })
+      forms.reset(origin)
+      return forms
+    }
+
+    it('fixes the table, the type and the source of the tabs', () => {
+      const { main, steps, pages } = originForms()
+
+      expect([main.origin, main.table, main.kind, main.directory, main.name, main.title, main.tabSource]).toEqual([origin, 'line', 'tabs', 'line', 'indexTabs', '全部明細', 'column'])
+      expect(main.nameHint).toBe('/line/indexTabs')
+      expect(steps.value.map(step => step.part)).toEqual(['basic', 'content', 'basic'])
+      expect([pages.value[1]!.copied, pages.value[1]!.type, pages.value[1]!.name, pages.value[1]!.typeShown]).toEqual([true, 'profile', 'LineList', true])
+    })
+
+    it('replaces the original page with the same file', () => {
+      const { main } = originForms()
+      main.editName('index')
+
+      expect(main.replacing).toBe(true)
+      expect(main.nameError).toBeNull()
+      expect(main.nameHint).toBe('/line（取代原頁）')
+    })
+
+    it('rejects a column with a name of the original page', () => {
+      const { main } = originForms()
+      expect(main.contentError).toContain('原頁已有 status')
+
+      main.selectTabColumn('kind')
+      expect(main.contentError).toBeNull()
+    })
+
+    it('copies the original page for the list', () => {
+      const forms = originForms()
+      forms.main.selectTabColumn('kind')
+
+      expect(forms.valid.value).toBe(true)
+      expect(forms.requestOf()).toMatchObject({
+        kind: 'tabs',
+        directory: 'line',
+        name: 'indexTabs',
+        title: '全部明細',
+        source: { kind: 'column', table: 'line', column: 'kind', tabs: null, list: { directory: 'line', name: 'LineList', from: ORIGIN } },
+      })
+    })
+
+    it('hides the type of a list without a layout', () => {
+      const forms = useNewPageForms(sourceOf([ORIGIN], columns), { paused: () => false })
+      forms.reset({ ...origin, layout: null })
+
+      expect(forms.pages.value[1]!.typeShown).toBe(false)
+    })
+
+    it('goes back to a new page after the next reset', () => {
+      const forms = originForms()
+      forms.reset()
+
+      expect([forms.main.origin, forms.main.table, forms.pages.value.length]).toEqual([null, null, 1])
+    })
   })
 
   it('keeps the pages while paused', () => {

@@ -71,7 +71,16 @@ export interface Arrangement<Row> {
   switchable: boolean
 }
 
-// 沒有分組，或使用者選了排序時，依 rows 的順序平鋪。使用者切換為平鋪時，依分組的順序平鋪。最外層只有一組時一律分組，不能切換
+// 是否有可收合的組：有子組、且同一層有兩組以上的組。只有一組的層固定展開，往下一層判斷（與 GroupedList 相同）
+function hasCollapsible<Row> (groups: readonly RowGroup<Row>[]): boolean {
+  const [only, ...rest] = groups
+  if (only && rest.length === 0) {
+    return 'subgroups' in only && hasCollapsible(only.subgroups)
+  }
+  return groups.some(group => 'subgroups' in group)
+}
+
+// 沒有分組，或使用者選了排序時，依 rows 的順序平鋪。使用者切換為平鋪時，依分組的順序平鋪。沒有可收合的組時一律分組，不能切換
 export function arrangeRows<Row> (
   rows: readonly Row[],
   levels: readonly GroupLevel<Row>[] | undefined,
@@ -81,7 +90,7 @@ export function arrangeRows<Row> (
     return { rows, groups: null, switchable: false }
   }
   const groups = groupRows(rows, levels)
-  const switchable = groups.length > 1
+  const switchable = hasCollapsible(groups)
   return { rows: flattenGroups(groups), groups: flat && switchable ? null : groups, switchable }
 }
 

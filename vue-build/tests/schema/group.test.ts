@@ -79,6 +79,19 @@ describe('arrangeRows', () => {
     expect(arrangeRows(single, levels, { sorted: false, flat })).toMatchObject({ groups: groupRows(single, levels), switchable: false })
   })
 
+  it('最外層只有一組，但內層有可收合的組時可以切換', () => {
+    const single = rows.filter(row => row.year === 2026)
+    const threeLevels = [...levels, { sortKey: (row: Row) => row.id, label: (row: Row) => row.id }]
+
+    expect(arrangeRows(single, threeLevels, { sorted: false, flat: true })).toMatchObject({ groups: null, switchable: true })
+  })
+
+  it.each([false, true])('只有一層分組時維持分組，不能切換（flat 為 %s）', flat => {
+    const oneLevel = levels.slice(0, 1)
+
+    expect(arrangeRows(rows, oneLevel, { sorted: false, flat })).toMatchObject({ groups: groupRows(rows, oneLevel), switchable: false })
+  })
+
   it.each([false, true])('使用者選了排序時依 rows 的順序平鋪，不能切換（flat 為 %s）', flat => {
     expect(arrangeRows(rows, levels, { sorted: true, flat })).toEqual({ rows, groups: null, switchable: false })
   })

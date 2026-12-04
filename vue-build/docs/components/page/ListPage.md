@@ -77,7 +77,7 @@ const { rows, loading, error, selection, match } = useListPage('__table__', {
 - `useListPage` 將 `levels` 與使用者選的排序交給同一張表的 `ListPage`，頁面無須另外傳入。同一個元件中，同一張表以最後一次呼叫的 `useListPage` 為準
 - **使用者選了排序時不分組**，依 `rows` 的順序平鋪
 - **列表的最上方有一條全展開列**（[ExpandAllRow](../list/ExpandAllRow.md)），文字為「全部」與列數。展開時依分組的順序平鋪全部的列，收合時回到分組
-  - 沒有分組、使用者選了排序、沒有列，或最外層只有一組時不顯示。最外層只有一組時一律分組
+  - 沒有分組、使用者選了排序、沒有列，或沒有可收合的組時不顯示（見 [GroupedList](../list/GroupedList.md#只有一組時固定展開)）。沒有可收合的組時一律分組
   - 使用者選了排序再清除，或只剩一組後又有兩組以上時，恢復先前的狀態
 - 判斷的邏輯為 `schema/group.ts` 的 `arrangeRows`
 - 沒有 `useListPage` 的 `ListPage` 不分組，例如展開頁。表格式（`#rows`）也不分組

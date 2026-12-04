@@ -5,7 +5,7 @@ import type { ComputedRef } from 'vue'
 import { computed } from 'vue'
 import { schemas } from '@/schema'
 import { childRelations } from '@/schema/relations'
-import { sortRows } from '@/schema/sort'
+import { sortBySpecs } from '@/schema/sort'
 import { allColumns, rowLabel } from '@/schema/types'
 
 // 沒有子列時共用同一個空陣列，getter 的回傳值才保持同一個參照
@@ -40,10 +40,14 @@ export function createRowGetters (rows: Partial<Record<TableKey, unknown[]>>) {
       return existing
     }
 
+    // 同一組的子列此欄的值相同，排序略過此欄。讀取此欄的父列 $label 可能再讀回此索引
+    const schema = schemas[relation.childTable]
+    const specs = (schema.defaultSort ?? []).filter(spec => spec.key !== relation.column)
+
     const index = computed(() => {
       const grouped = new Map<string, unknown[]>()
       // 先排序整張子表，分組後每組即為正確的順序
-      for (const row of sortRows(rows[relation.childTable] ?? [], schemas[relation.childTable])) {
+      for (const row of sortBySpecs(rows[relation.childTable] ?? [], schema, specs)) {
         const parentId = (row as Record<string, unknown>)[relation.column]
         if (typeof parentId !== 'string') {
           continue

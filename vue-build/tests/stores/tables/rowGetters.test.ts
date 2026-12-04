@@ -1,3 +1,4 @@
+import type * as Fixture from '../../fixtures/backend/schema'
 import type { ChildRow, NoteRow, ParentRow } from '../../fixtures/backend/schema'
 import type { useTablesStore } from '@/stores/tables'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -43,6 +44,23 @@ describe('父列', () => {
 describe('子列', () => {
   it('$子表_欄位key 依子表的 defaultSort 排序，空值排在最後', () => {
     expect(parent('P-0006').$children_parent.map(row => row.id)).toEqual(['C-0006', 'C-0007'])
+  })
+
+  it('子表的 defaultSort 中指向父表的 ref 欄位略過，父列的 labelColumn 讀取子列時不循環', async () => {
+    await freshBackend()
+    // store 所用的 schema 物件跨測試共用，結束時還原
+    const { schemas } = await import('@/schema') as unknown as typeof Fixture
+    const original = schemas.children.defaultSort
+    schemas.children.defaultSort = [{ key: 'parent', direction: 'asc' }, { key: 'day', direction: 'asc' }]
+    try {
+      store = (await import('@/stores/tables')).useTablesStore()
+      await store.ensureLoaded(NOTES)
+
+      expect(parent('P-0006').$children_parent.map(row => row.id)).toEqual(['C-0006', 'C-0007'])
+      expect(parent('P-0006').$label).toBe(child('C-0006').$label)
+    } finally {
+      schemas.children.defaultSort = original
+    }
   })
 
   it('子列的值改變後重新排序', () => {

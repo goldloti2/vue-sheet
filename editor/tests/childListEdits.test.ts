@@ -16,7 +16,7 @@ beforeAll(async () => {
   ;[sfc, ts] = await Promise.all([loadSfcParser(vueBuild), loadTypeScript(vueBuild)])
 }, 30_000)
 
-const BLOCK: ChildListBlock = { table: 'order', name: 'line', title: '明細' }
+const BLOCK: ChildListBlock = { table: 'order', name: 'line', title: '明細', slot: '$line_order' }
 
 const SCRIPT = `<script lang="ts" setup>
   import DetailPage from '@/components/ui/page/DetailPage.vue'
@@ -35,6 +35,10 @@ const CHILD_LIST = `      <ChildList title="明細" :to="\`/order/\${id}/line\`"
         <LinePage />
       </ChildList>`
 
+const SLOT = `    <template #$line_order="{ row: parent }">
+${CHILD_LIST.replace('${id}', '${parent.id}')}
+    </template>`
+
 function edit (template: string, script = SCRIPT, block = BLOCK) {
   return addChildList(sfc, ts, `${script}\n<template>\n${template}</template>\n`, block)
 }
@@ -48,7 +52,7 @@ function textOf (template: string, script = SCRIPT): string {
 }
 
 describe('addChildList', () => {
-  it('adds the block at the end of the #default template', () => {
+  it('adds a template of the named slot at the end of DetailPage', () => {
     const text = textOf([
       '  <DetailPage :id="id" :row="row" table="order">',
       '    <template #default="{ row: order }">',
@@ -58,34 +62,34 @@ describe('addChildList', () => {
       '',
     ].join('\n'))
 
-    expect(text).toContain(`      <p>{{ order.id }}</p>\n\n${CHILD_LIST}\n    </template>\n  </DetailPage>`)
+    expect(text).toContain(`      <p>{{ order.id }}</p>\n    </template>\n\n${SLOT}\n  </DetailPage>`)
     expect(text).toContain(IMPORTS)
   })
 
-  it.each(['v-slot:default', 'v-slot'])('finds the default slot written as %s', directive => {
-    const text = textOf(`  <DetailPage :id="id" table="order">\n    <template ${directive}>\n    </template>\n  </DetailPage>\n`)
+  it('adds the template after the content of the default slot without a template', () => {
+    const text = textOf('  <DetailPage :id="id" table="order">\n    <p>{{ id }}</p>\n  </DetailPage>\n')
 
-    expect(text).toContain(`    <template ${directive}>\n${CHILD_LIST}\n    </template>`)
+    expect(text).toContain(`    <p>{{ id }}</p>\n\n${SLOT}\n  </DetailPage>`)
   })
 
-  it('adds the block before the end tag without a #default template', () => {
+  it.each(['#$line_order', 'v-slot:$line_order', '#$line_order="{ row: order }"'])('adds the block at the end of the slot written as %s', directive => {
     const text = textOf([
       '  <DetailPage :id="id" table="order">',
-      '    <template #top="{ row: order }">',
-      '      <p>{{ order.id }}</p>',
+      `    <template ${directive}>`,
+      '      <p>{{ id }}</p>',
       '    </template>',
       '  </DetailPage>',
       '',
     ].join('\n'))
 
-    expect(text).toContain([
-      '    </template>',
-      '',
-      '    <ChildList title="明細" :to="`/order/${id}/line`">',
-      '      <LinePage />',
-      '    </ChildList>',
-      '  </DetailPage>',
-    ].join('\n'))
+    expect(text).toContain(`    <template ${directive}>\n      <p>{{ id }}</p>\n\n${CHILD_LIST}\n    </template>\n  </DetailPage>`)
+    expect(text.match(/<template/g)).toHaveLength(2)
+  })
+
+  it('does not use the slot of another relation', () => {
+    const text = textOf('  <DetailPage :id="id" table="order">\n    <template #$note_order>\n    </template>\n  </DetailPage>\n')
+
+    expect(text).toContain(`    <template #$note_order>\n    </template>\n\n${SLOT}\n  </DetailPage>`)
   })
 
   it('changes a self-closing DetailPage to a pair of tags', () => {
@@ -94,24 +98,30 @@ describe('addChildList', () => {
     expect(text).toContain([
       '    table="order"',
       '  >',
-      '    <ChildList title="明細" :to="`/order/${id}/line`">',
-      '      <LinePage />',
-      '    </ChildList>',
+      SLOT,
       '  </DetailPage>',
       '</template>',
     ].join('\n'))
   })
 
-  it('takes the id expression from :id', () => {
-    expect(textOf('  <DetailPage :id="route.params.id" table="order" />\n')).toContain(':to="`/order/${route.params.id}/line`"')
+  it('takes the id expression from :id in an existing slot', () => {
+    const text = textOf('  <DetailPage :id="route.params.id" table="order">\n    <template #$line_order>\n    </template>\n  </DetailPage>\n')
+
+    expect(text).toContain(':to="`/order/${route.params.id}/line`"')
+  })
+
+  it('uses :id without a slot parameter when parent is taken', () => {
+    const text = edit('  <DetailPage :id="id" table="order" />\n', SCRIPT.replace('</script>', '  const parent = 1\n</script>'))
+
+    expect(text.ok && text.text).toContain(`    <template #$line_order>\n${CHILD_LIST}\n    </template>`)
   })
 
   it('uses the name of an existing ChildList import', () => {
     const script = SCRIPT.replace('  import DetailPage', '  import Block from \'@/components/ui/page/ChildList.vue\'\n  import DetailPage')
     const text = textOf('  <DetailPage :id="id" table="order" />\n', script)
 
-    expect(text).toContain('    <Block title="明細"')
-    expect(text).toContain('    </Block>\n')
+    expect(text).toContain('      <Block title="明細"')
+    expect(text).toContain('      </Block>\n')
     expect(text.match(/ChildList\.vue/g)).toHaveLength(1)
     expect(text).toContain('  import LinePage from \'./line.vue\'\n')
   })
@@ -222,6 +232,14 @@ describe('removeChildList', () => {
       '</template>',
       '',
     ].join('\n'))
+  })
+
+  it('removes the named slot added by addChildList', () => {
+    const original = `${SCRIPT}\n<template>\n  <DetailPage :id="id" table="order">\n    <p>{{ id }}</p>\n  </DetailPage>\n</template>\n`
+    const added = addChildList(sfc, ts, original, BLOCK)
+    const result = added.ok ? removeChildList(sfc, ts, added.text, './line.vue') : added
+
+    expect(result.ok && result.text).toBe(original)
   })
 
   it.each([

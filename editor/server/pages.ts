@@ -167,7 +167,7 @@ async function detailEditOf ({ ts, root, sfc }: PageTools, request: ChildPageReq
   if (!detail) {
     return { reason: '這張表沒有詳細頁。' }
   }
-  const edit = addChildList(sfc, ts, detail.text, { table: request.table, name: request.name, title: request.title })
+  const edit = addChildList(sfc, ts, detail.text, { table: request.table, name: request.name, title: request.title, slot: `$${request.child}_${request.ref}` })
   return edit.ok ? { file, text: edit.text, hash: detail.hash } : { reason: edit.reason }
 }
 
@@ -249,7 +249,7 @@ async function createDetailPage (tools: PageTools, request: DetailPageRequest, t
 
   let detail = text
   for (const { block } of blocks) {
-    const edit = addChildList(sfc, ts, detail, { table: request.table, name: block.name, title: block.title })
+    const edit = addChildList(sfc, ts, detail, { table: request.table, name: block.name, title: block.title, slot: `$${block.child}_${block.ref}` })
     if (!edit.ok) {
       throw new SchemaEditError(`範本的詳細頁無法加入子表區塊：${edit.reason}`)
     }

@@ -1,4 +1,5 @@
 // 表單由 schema 的解析結果取得的資料。只讀取，修改經由 SchemaEdit
+import type { ChildRelation } from './pageFiles.ts'
 import type { ColumnTypeInfo, ObjectValue, SchemaModel, SchemaPath, SchemaValue } from './schema.ts'
 import { propertyValue, stringValue } from './schema.ts'
 
@@ -126,6 +127,16 @@ export interface ColumnOption {
 // 欄位的選項：以標籤顯示，值為 key
 export function columnOptions (rows: readonly ColumnRow[]): ColumnOption[] {
   return rows.flatMap(row => row.key === null ? [] : [{ title: stringValue(propertyValue(row.object, 'label')) ?? row.key, value: row.key }])
+}
+
+/** 詳細頁順序的子表區塊的選項：Row 介面中值為陣列的 getter（$子表_欄位key）。以「子表區塊：子表名（欄位名）」顯示，不是 ref 的關聯時為 getter 名 */
+export function childBlockOptions (model: SchemaModel | null, relations: readonly ChildRelation[]): ColumnOption[] {
+  return (model?.row?.members ?? [])
+    .filter(member => member.name.startsWith('$') && /\[\]$|^(?:Readonly)?Array</.test(member.type.trim()))
+    .map(member => {
+      const relation = relations.find(candidate => `$${candidate.child}_${candidate.ref}` === member.name)
+      return { title: `子表區塊：${relation?.title ?? member.name}`, value: member.name }
+    })
 }
 
 // 虛擬表的規則。不存在時為 null，不是以陣列直接寫成時為 undefined

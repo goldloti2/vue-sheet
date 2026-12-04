@@ -409,7 +409,7 @@ describe('expanded pages', () => {
 
     expect(result).toEqual({ created: [CHILD], edited: [DETAIL], notice: null })
     expect(detail).toContain('  import ChildList from \'@/components/ui/page/ChildList.vue\'\n  import LinePage from \'./line.vue\'\n')
-    expect(detail).toContain('    <ChildList title="明細" :to="`/order/${id}/line`">\n      <LinePage />\n    </ChildList>\n  </DetailPage>')
+    expect(detail).toContain('    <template #$line_order="{ row: parent }">\n      <ChildList title="明細" :to="`/order/${parent.id}/line`">\n        <LinePage />\n      </ChildList>\n    </template>\n  </DetailPage>')
   })
 
   it('declares the getter of the child rows in the Row of the parent', async () => {
@@ -491,7 +491,7 @@ describe('detail pages with child lists', () => {
     expect(result).toEqual({ created: [DETAIL, CHILD], edited: ['vue-build/src/schema/tables/order.ts'], notice: null })
     expect(detail).toContain('  import ChildList from \'@/components/ui/page/ChildList.vue\'\n')
     expect(detail).toContain('  import LinePage from \'./line.vue\'\n')
-    expect(detail).toContain('  >\n    <ChildList title="明細" :to="`/order/${id}/line`">\n      <LinePage />\n    </ChildList>\n  </DetailPage>')
+    expect(detail).toContain('  >\n    <template #$line_order="{ row: parent }">\n      <ChildList title="明細" :to="`/order/${parent.id}/line`">\n        <LinePage />\n      </ChildList>\n    </template>\n  </DetailPage>')
     expect(await read(CHILD)).toContain('    :rows="row?.$line_order ?? []"\n')
     expect(await read('vue-build/src/schema/tables/order.ts')).toContain('  readonly $line_order: LineRow[]\n}')
   })
@@ -511,7 +511,7 @@ describe('detail pages with child lists', () => {
     const result = await createPage(tools, { kind: 'detail', table: 'order', name: 'index', title: '訂單詳細', header: { title: 'title' }, children: [{ ...lineBlock, page: null }] })
 
     expect(result.created).toEqual([DETAIL])
-    expect(await read(DETAIL)).toContain('<ChildList title="明細" :to="`/order/${id}/line`">')
+    expect(await read(DETAIL)).toContain('<ChildList title="明細" :to="`/order/${parent.id}/line`">')
     expect(await read(CHILD)).toBe(existing)
   })
 

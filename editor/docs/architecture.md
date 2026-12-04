@@ -135,7 +135,7 @@
   3. 以所選的欄位取代 `defineView` 或 `defineCardView` 的內容。
   4. 刪除子表沒有的動作。
   5. 父表的 Row 介面沒有子列的 getter 時，加入 getter 的宣告與子表 Row 的型別匯入。
-  6. 須加入子表區塊時，以 vue-build 的 `vue/compiler-sfc` 讀取父表的詳細頁，找出 `DetailPage` 與 default slot 的位置。`<script setup>` 的名稱以 TypeScript 的 parser 讀取。
+  6. 須加入子表區塊時，以 vue-build 的 `vue/compiler-sfc` 讀取父表的詳細頁，找出 `DetailPage` 與具名 slot `#$子表_欄位key` 的位置。`<script setup>` 的名稱以 TypeScript 的 parser 讀取。
 - 新增圖表頁時，服務複製 `chart.vue`：
   1. 刪除開頭「複製到」的註解。
   2. 取代 `__table__` 與 `<route>` 中的標題。引用畫面另刪除整段 `<route>`，寫入 `_ref/`。

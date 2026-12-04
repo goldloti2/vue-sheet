@@ -5,6 +5,8 @@ import { pascalCase } from './templates.ts'
 import { importFromVueBuild } from './vueBuild.ts'
 
 const CHILD_LIST_MODULE = '@/components/ui/page/ChildList.vue'
+// 新增的子表區塊的 slot 中，這一列的名稱
+const SLOT_ROW = 'parent'
 
 // @vue/compiler-dom 的節點種類
 export const ELEMENT = 1
@@ -60,6 +62,8 @@ export interface ChildListBlock {
   name: string
   /** 區塊的標題 */
   title: string
+  /** 區塊所在的具名 slot，即父列讀取子列的 getter（$子表_欄位key） */
+  slot: string
 }
 
 /** 加入後的文字，或無法加入的原因 */
@@ -81,10 +85,15 @@ export function bindingOf (node: TemplateNode, name: string): string | null {
   return prop?.exp?.content ?? null
 }
 
-// <template #default>、<template v-slot:default> 或 <template v-slot>
-export function defaultSlotOf (node: TemplateNode): TemplateNode | null {
+// <template #名稱> 或 <template v-slot:名稱>。default 另包括 <template v-slot>
+export function slotTemplateOf (node: TemplateNode, name: string): TemplateNode | null {
   return node.children?.find(child => child.type === ELEMENT && child.tagType === TEMPLATE_TAG
-    && child.props?.some(prop => prop.type === DIRECTIVE && prop.name === 'slot' && (prop.arg === undefined || prop.arg.content === 'default'))) ?? null
+    && child.props?.some(prop => prop.type === DIRECTIVE && prop.name === 'slot'
+      && (prop.arg === undefined ? name === 'default' : prop.arg.content === name))) ?? null
+}
+
+export function defaultSlotOf (node: TemplateNode): TemplateNode | null {
+  return slotTemplateOf(node, 'default')
 }
 
 // 位置所在的那一行的縮排
@@ -103,6 +112,12 @@ function blockText (block: ChildListBlock, component: string, childList: string,
     `${indent}  <${component} />`,
     `${indent}</${childList}>`,
   ].join('\n')
+}
+
+// 區塊外加一層具名 slot 的 <template>，scope 為 slot 參數的寫法
+function slotText (slot: string, scope: string | null, block: string, indent: string): string {
+  const open = scope === null ? `<template #${slot}>` : `<template #${slot}="${scope}">`
+  return [`${indent}${open}`, block, `${indent}</template>`].join('\n')
 }
 
 // 在容器的結束標籤之前加入區塊。容器已有內容時，以空行隔開
@@ -185,7 +200,7 @@ function importEdit (ts: TypeScript, source: TS.SourceFile, contentStart: number
   return { offset: contentStart + start, remove: 0, insert: start === 0 ? `\n${text}` : text }
 }
 
-/** 在詳細頁唯一的 DetailPage 的 default slot 最後加入子表區塊，並匯入 ChildList 與展開頁 */
+/** 在詳細頁唯一的 DetailPage 的具名 slot（$子表_欄位key）最後加入子表區塊，並匯入 ChildList 與展開頁 */
 export function addChildList (sfc: SfcParser, ts: TypeScript, text: string, block: ChildListBlock): ChildListEdit {
   const { descriptor } = sfc.parse(text)
   const script = descriptor.scriptSetup
@@ -222,10 +237,14 @@ export function addChildList (sfc: SfcParser, ts: TypeScript, text: string, bloc
     `import ${component} from './${block.name}.vue'`,
   ]
 
-  const slot = defaultSlotOf(page)
+  // 已有同名的 slot 時加在其中，以 :id 組成網址。否則在 DetailPage 的最後新增此 slot，以 slot 參數 parent 組成網址，parent 已被使用時改用 :id
+  const slot = slotTemplateOf(page, block.slot)
   const container = slot ?? page
   const indent = `${indentAt(text, container.loc.start.offset)}  `
-  const blockLines = blockText(block, component, childList, id, indent)
+  const scoped = !names.has(SLOT_ROW)
+  const blockLines = slot
+    ? blockText(block, component, childList, id, indent)
+    : slotText(block.slot, scoped ? `{ row: ${SLOT_ROW} }` : null, blockText(block, component, childList, scoped ? `${SLOT_ROW}.id` : id, `${indent}  `), indent)
   const edits = [
     page.isSelfClosing ? selfClosingEdit(text, page, blockLines) : templateEdit(text, container, blockLines),
     importEdit(ts, source, script.loc.start.offset, imports),

@@ -2,7 +2,7 @@ import type { SchemaTestContext } from './setup'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseSchema } from '../../server/schema/schemaModel'
 import { columnKeyError } from '../../shared/schema'
-import { columnOptions, columnRows, idCandidates, idHeaderOfSchema, idPrefix, keyListItems, propertyBefore, sortItems, sourceOf, usedColumnKeys } from '../../shared/schemaForm'
+import { childBlockOptions, columnOptions, columnRows, idCandidates, idHeaderOfSchema, idPrefix, keyListItems, propertyBefore, sortItems, sourceOf, usedColumnKeys } from '../../shared/schemaForm'
 import { loadSchemaTestContext } from './setup'
 
 let context: SchemaTestContext
@@ -71,6 +71,27 @@ describe('schema form', () => {
       { title: '名稱', value: 'name' },
     ])
     expect(columnOptions(columnRows(parseSchema(context.ts, OTHER)))).toEqual([{ title: 'n', value: 'n' }, { title: 'v', value: 'v' }])
+  })
+
+  it('offers the getters of child rows as child list blocks of the detail order', () => {
+    const text = `import type { TableSchema } from '../types'
+export interface OrderRow {
+  id: string
+  readonly $line_order: LineRow[]
+  readonly $note_order: readonly NoteRow[]
+  readonly $gift_order: Array<GiftRow>
+  readonly $customer?: CustomerRow
+}
+export const orderSchema: TableSchema<OrderRow> = { tableLabel: 'a', idColumn: 'id', columns: [] }
+`
+    const relations = [{ child: 'line', ref: 'order', title: '明細（訂單）' }]
+
+    expect(childBlockOptions(parseSchema(context.ts, text), relations)).toEqual([
+      { title: '子表區塊：明細（訂單）', value: '$line_order' },
+      { title: '子表區塊：$note_order', value: '$note_order' },
+      { title: '子表區塊：$gift_order', value: '$gift_order' },
+    ])
+    expect(childBlockOptions(parseSchema(context.ts, OTHER), relations)).toEqual([])
   })
 
   it('reads the source of a value', () => {

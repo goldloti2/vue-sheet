@@ -4,13 +4,17 @@
   import { mdiPlaylistRemove, mdiPlus } from '@mdi/js'
   import { computed, inject, shallowRef } from 'vue'
   import { SCHEMA_FORM_KEY } from '@/composables/useSchemaForm'
+  import { useFilesStore } from '@/stores/files'
+  import { childRelationsOf } from '../../../shared/pageFiles'
   import { literalText } from '../../../shared/schema'
-  import { columnOptions, columnRows, KEY_LISTS, keyListItems, propertyBefore, sortItems } from '../../../shared/schemaForm'
+  import { childBlockOptions, columnOptions, columnRows, KEY_LISTS, keyListItems, propertyBefore, sortItems } from '../../../shared/schemaForm'
+  import { tableKeyOf } from '../../../shared/tableKeys'
   import ItemList from './ItemList.vue'
 
   type ListName = KeyList | 'defaultSort'
 
   const form = inject(SCHEMA_FORM_KEY)!
+  const files = useFilesStore()
 
   const TITLES: Record<ListName, string> = {
     searchable: '可搜尋',
@@ -35,8 +39,14 @@
 
   const selected = shallowRef<ListName>('searchable')
   const columns = computed(() => columnOptions(columnRows(form.model.value)))
-  // 欄位的 key 對應標籤
-  const labels = computed(() => Object.fromEntries(columns.value.map(column => [column.value, column.title])))
+  // detailOrder 另可列入子表區塊
+  const childBlocks = computed(() => {
+    const table = tableKeyOf(form.path())
+    return table === null ? [] : childBlockOptions(form.model.value, childRelationsOf(table, files.tables, files.tableOrder))
+  })
+  const choices = computed(() => selected.value === 'detailOrder' ? [...columns.value, ...childBlocks.value] : columns.value)
+  // 欄位的 key 與子表區塊對應標籤
+  const labels = computed(() => Object.fromEntries([...columns.value, ...childBlocks.value].map(column => [column.value, column.title])))
 
   // 目前的清單。不存在時 items 為 null，不是以字面值寫成時為 undefined
   const current = computed(() => {
@@ -48,8 +58,8 @@
     return { name, items: keyListItems(form.model.value, name), directions: undefined }
   })
 
-  // 尚未列入目前清單的欄位
-  const options = computed(() => columns.value.filter(column => !current.value.items?.includes(column.value)))
+  // 尚未列入目前清單的欄位與子表區塊
+  const options = computed(() => choices.value.filter(column => !current.value.items?.includes(column.value)))
 
   // 左邊只標示省略與以程式碼寫成的清單
   const summaries = computed(() => Object.fromEntries(NAMES.map(name => {

@@ -29,7 +29,7 @@ schema 的 `virtualColumns`（見 [schema.md](../../topics/schema.md#欄位)）�
 | --- | --- | --- |
 | `table` | `TableKey` | **必填**。表的 key，schema 由此查找。真實表與虛擬表皆可 |
 | `row` | `Row \| null` | **必填**。`null` 時只顯示欄位名稱，值留白，也沒有欄位的動作。dashboard 的詳細面板尚未選取時，由 `DetailPage` 使用 |
-| `order` | `RowKey<Row>[]?` | 這一頁的欄位順序，覆寫 schema 的 `detailOrder`。未列出的欄位不顯示 |
+| `order` | `DetailOrderKey<Row>[]?` | 這一頁的欄位順序，覆寫 schema 的 `detailOrder`。未列出的欄位不顯示。區塊（`$子表_欄位key`、`#名稱`）略過，由 `DetailPage` 排列 |
 | `fieldActions` | `FieldActions<Row>?` | 欄位 key → `(row) => PageAction \| null`，每一欄一個 |
 | `editable` | `RowKey<Row>[]?` | 快速編輯的欄位，見下方「快速編輯」 |
 | `layout` | `('side' \| 'stacked')?` | 欄位的排法：標籤與值左右並排，或上下兩行。省略時依 `config/app.ts` 的 `detailFieldLayout`（見 [DetailField](DetailField.md)） |

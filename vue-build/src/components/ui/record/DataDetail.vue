@@ -3,7 +3,7 @@
   import type { DetailFieldLayout } from '@/config/app'
   import type { TableKey } from '@/schema'
   import type { DisplayValue } from '@/schema/format'
-  import type { AnyTableSchema, RowKey, SchemaColumn } from '@/schema/types'
+  import type { AnyTableSchema, DetailOrderKey, RowKey, SchemaColumn } from '@/schema/types'
   import { computed } from 'vue'
   import DetailField from '@/components/ui/record/DetailField.vue'
   import InlineField from '@/components/ui/record/InlineField.vue'
@@ -28,8 +28,8 @@
     table: TableKey
     // null 時只顯示欄位名稱，值留白
     row: Row | null
-    // 這一頁的欄位順序，覆寫 schema 的 detailOrder
-    order?: readonly RowKey<Row>[]
+    // 這一頁的欄位順序，覆寫 schema 的 detailOrder。區塊略過
+    order?: readonly DetailOrderKey<Row>[]
     // 欄位 key → 動作，每一欄一個。未列出的欄位沒有動作，前往 ref 的父列也須列出（goToRefAction）
     fieldActions?: FieldActions<Row>
     // 快速編輯：這些欄位直接顯示為輸入元件，修改後即寫入。主鍵、虛擬欄位與虛擬表列入也不能編輯
@@ -91,7 +91,8 @@
 </script>
 
 <template>
-  <v-container>
+  <!-- 沒有任何欄位時不輸出 -->
+  <v-container v-if="fields.length > 0">
     <template v-for="field in fields" :key="field.key">
       <DetailField
         v-if="field.editColumn && editSchema && writeTable && row"

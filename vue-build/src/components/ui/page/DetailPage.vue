@@ -2,10 +2,11 @@
   import type { FieldActions, RowAction } from '@/composables/actions/useTableActions'
   import type { DetailFieldLayout } from '@/config/app'
   import type { TableKey } from '@/schema'
-  import type { RowKey } from '@/schema/types'
+  import type { DetailOrderKey, RowKey } from '@/schema/types'
   import type { RowView } from '@/schema/view'
   import { computed, watch } from 'vue'
   import { Touch as vTouch } from 'vuetify/directives'
+  import { detailSections } from '@/components/ui/page/detailSections'
   import PageActions from '@/components/ui/page/PageActions.vue'
   import PageState from '@/components/ui/page/PageState.vue'
   import DataDetail from '@/components/ui/record/DataDetail.vue'
@@ -15,13 +16,11 @@
   import { useSiblingNav } from '@/composables/navigation/useListOrder'
   import { useDashboardPanel } from '@/composables/shell/useDashboardLinks'
   import { usePanelFullPage, usePanelVisible } from '@/composables/shell/usePanelActive'
+  import { schemas } from '@/schema'
+  import { allColumns } from '@/schema/types'
 
-  defineSlots<{
-    // 欄位下方額外放置的內容。兩個 slot 皆於資料取得後才顯示，row 不會是 null
-    default?: (props: { row: Row }) => unknown
-    // 欄位上方額外放置的內容，用於子表為主體的頁面
-    top?: (props: { row: Row }) => unknown
-  }>()
+  // 區塊：具名 slot 依順序置於欄位之間，未列入順序的與 default 置於欄位下方。資料取得後才顯示，row 不會是 null
+  const slots = defineSlots<Record<string, ((props: { row: Row }) => unknown) | undefined>>()
 
   const props = defineProps<{
     table: TableKey
@@ -29,8 +28,8 @@
     row: Row | null
     loading?: boolean
     error?: string | null
-    // 這一頁的欄位順序，覆寫 schema 的 detailOrder（見 DataDetail）
-    order?: readonly RowKey<Row>[]
+    // 這一頁的欄位與區塊的順序，覆寫 schema 的 detailOrder
+    order?: readonly DetailOrderKey<Row>[]
     // 欄位 key → 動作，每一欄一個（見 DataDetail）
     fieldActions?: FieldActions<Row>
     // 快速編輯的欄位：直接顯示為輸入元件，修改後即寫入（見 DataDetail）
@@ -44,6 +43,14 @@
     // 欄位的排法，覆寫 config/app.ts 的 detailFieldLayout（見 DetailField）
     layout?: DetailFieldLayout
   }>()
+
+  // 順序依 order、detailOrder、columns 的先後取用
+  const detailOrder = computed(() => (props.order ?? schemas[props.table].detailOrder ?? allColumns(schemas[props.table]).map(column => column.key)) as readonly DetailOrderKey<Row>[])
+
+  // slots 不是響應式，於 render 中讀取。鍵依撰寫的順序，default 在最後
+  function sections () {
+    return detailSections(detailOrder.value, Object.keys(slots))
+  }
 
   const fabActions = computed(() => bindActions(props.fab, props.row))
   const appBarActions = computed(() => bindActions(props.appBar, props.row))
@@ -82,19 +89,20 @@
       <template v-if="row">
         <DetailHeader v-if="header" :row="row" :view="header" />
 
-        <slot name="top" :row="row" />
+        <template v-for="(section, index) in sections()" :key="section.kind === 'block' ? section.slot : index">
+          <DataDetail
+            v-if="section.kind === 'fields'"
+            :editable="editable"
+            :field-actions="fieldActions"
+            :layout="layout"
+            :order="section.keys"
+            :row="row"
+            :table="table"
+          />
 
-        <DataDetail
-          :editable="editable"
-          :field-actions="fieldActions"
-          :layout="layout"
-          :order="order"
-          :row="row"
-          :table="table"
-        />
-
-        <!-- 這張表額外放置的內容，例如子表、說明、圖表 -->
-        <slot :row="row" />
+          <!-- 這張表額外放置的內容，例如子表、說明、圖表 -->
+          <slot v-else :name="section.slot" :row="row" />
+        </template>
       </template>
     </PageState>
 

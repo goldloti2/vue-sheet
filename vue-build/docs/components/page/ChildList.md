@@ -6,7 +6,7 @@
 - 沒有子列時的文字
 - 右下角一行按鈕：「展開」，以及展開頁的 FAB（通常為「新增」）
 
-此元件置於 [DetailPage](DetailPage.md) 的 `#top` 或 default slot 中，其中放置一個導入的展開頁。子表為頁面的主體時，置於 `#top`。
+此元件置於 [DetailPage](DetailPage.md) 的具名 slot `#$子表_欄位key` 中，其中放置一個導入的展開頁。區塊的位置依詳細頁的順序決定（見 [DetailPage](DetailPage.md#順序的決定方式)）。
 
 子列、每一列的版面與動作皆寫於展開頁，詳細頁只指定標題與區塊的設定。展開頁的範本見 [`template/pages/child-list.vue`](../../../template/pages/child-list.vue)，以 card 呈現時見 [`template/pages/child-card-list.vue`](../../../template/pages/child-card-list.vue)。
 
@@ -18,7 +18,7 @@
 </script>
 
 <DetailPage … table="__parent__">
-  <template #default="{ row: parent }">
+  <template #$__table___parent="{ row: parent }"><!-- $子表_欄位key -->
     <ChildList title="子表" :to="`/__parent__/${parent.id}/__table__`">
       <ChildPage />
     </ChildList>

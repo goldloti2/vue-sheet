@@ -45,6 +45,14 @@ export type ColumnKey<Row extends object, Value> = {
 // 任一欄位名，用於不限型別之處（例如 labelColumn、detailOrder）
 export type RowKey<Row extends object> = ColumnKey<Row, unknown>
 
+// 子列的 getter 名（$子表_欄位key），不含父列的 $欄位key。用於詳細頁順序中的子表區塊
+export type ChildKey<Row extends object> = {
+  [K in keyof Row & string]: K extends `$${string}` ? (Row[K] extends readonly unknown[] ? K : never) : never
+}[keyof Row & string]
+
+// 頁面的詳細頁順序：欄位、子表區塊，以及頁面自己的區塊（#名稱）
+export type DetailOrderKey<Row extends object> = RowKey<Row> | ChildKey<Row> | `#${string}`
+
 // 欄位的基本資訊，真實與虛擬欄位皆以此為基礎。指定 Row 時，key 只能是 Row 中型別相符的欄位
 export type ColumnBase<Row extends object = AnyRow, T extends ColumnType = ColumnType> = {
   /** 程式中使用的欄位名，即 Row 介面上的名稱 */
@@ -116,8 +124,8 @@ interface SchemaBase<Row extends object> {
   searchable?: RowKey<Row>[]
   /** 可排序的欄位，不支援 image。順序即為排序面板的順序 */
   sortable?: RowKey<Row>[]
-  /** 詳細頁的欄位順序，省略時依 columns。未列出的欄位不顯示 */
-  detailOrder?: RowKey<Row>[]
+  /** 詳細頁的欄位與子表區塊（$子表_欄位key）的順序，省略時依 columns。未列出的欄位不顯示 */
+  detailOrder?: (RowKey<Row> | ChildKey<Row>)[]
   /** 列表頁的預設排序，依序作為次要排序。省略或為空陣列時維持原始順序：真實表為 Sheet 上的順序，虛擬表見 rules */
   defaultSort?: SortSpec<Row>[]
   /** 條件式格式：條件成立時改變指定欄位的呈現（見 docs/topics/schema.md 的「條件式格式」） */
